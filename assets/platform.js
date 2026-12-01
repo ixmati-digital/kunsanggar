@@ -66,7 +66,16 @@
       : (en ? "We could not sign you in. Check your details and try again." : "No se pudo iniciar sesión. Revisa tus datos e inténtalo de nuevo.");
   };
   const slugify = (text) => String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80);
-  const fmtDate = (value) => value ? new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", { dateStyle: "medium" }).format(new Date(value)) : "";
+  const eventTimeZone = (location = "") => /Peru|Perú|Cusco|Pisac/i.test(location) ? "America/Lima" : /Mexico|México|CDMX|Ciudad de México|Benito Juárez/i.test(location) ? "America/Mexico_City" : undefined;
+  const eventHasScheduledDuration = (event) => !event?.starts_at || !event?.ends_at || new Date(event.ends_at).getTime() - new Date(event.starts_at).getTime() >= 60 * 60 * 1000;
+  const eventDateOptions = (location = "", dateStyle = "medium", includeTime = true) => {
+    const options = { dateStyle };
+    if (includeTime) options.timeStyle = "short";
+    const timeZone = eventTimeZone(location);
+    if (timeZone) options.timeZone = timeZone;
+    return options;
+  };
+  const fmtDate = (value, location = "", includeTime = true) => value ? new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", eventDateOptions(location, "medium", includeTime)).format(new Date(value)) : "";
   const current = () => client?.auth.getSession().then(({ data }) => data.session) || Promise.resolve(null);
   const profile = async (userId) => {
     if (!client || !userId) return null;
@@ -282,7 +291,7 @@
     registrationList.className = "account-class-registrations";
     registrationList.innerHTML = `<h3>${language() === "en" ? "My classes and registrations" : "Mis clases e inscripciones"}<\/h3><p class="account-registration-intro">${language() === "en" ? "Review your requests here. Continue to the payment option configured for each class." : "Consulta aquí tus solicitudes y continúa al medio de pago configurado para cada clase."}</p><div data-class-registrations>${language() === "en" ? "Loading…" : "Cargando…"}<\/div>`;
     accountBox.appendChild(registrationList);
-    const { data: registrations, error: registrationError } = await client.from("class_registrations").select("id,status,payment_status,created_at,events(title,title_en,slug,starts_at,program_id,price_mxn,payment_url,registration_enabled)").eq("user_id", session.user.id).order("created_at", { ascending: false });
+    const { data: registrations, error: registrationError } = await client.from("class_registrations").select("id,status,payment_status,created_at,events(title,title_en,slug,starts_at,ends_at,location,program_id,price_mxn,payment_url,registration_enabled)").eq("user_id", session.user.id).order("created_at", { ascending: false });
     if (registrationError) throw registrationError;
     const list = registrationList.querySelector("[data-class-registrations]");
     const labels = { PENDING: language() === "en" ? "Awaiting review" : "Pendiente de revisión", APPROVED: language() === "en" ? "Approved" : "Aprobada", REJECTED: language() === "en" ? "Not approved" : "No aprobada", CANCELLED: language() === "en" ? "Cancelled" : "Cancelada" };
@@ -293,7 +302,7 @@
       const paymentStatus = isPaid(row)
         ? (language() === "en" ? (row.payment_status === "WAIVED" ? "Payment waived" : "Payment verified") : (row.payment_status === "WAIVED" ? "Pago exento" : "Pago verificado"))
         : (language() === "en" ? "Payment pending" : "Pago pendiente");
-      const date = row.events?.starts_at ? fmtDate(row.events.starts_at) : "";
+      const date = row.events?.starts_at ? fmtDate(row.events.starts_at, row.events.location, eventHasScheduledDuration(row.events)) : "";
       const active = ["PENDING", "APPROVED"].includes(row.status);
       const classHref = row.events?.slug ? `/class.html?slug=${encodeURIComponent(row.events.slug)}` : "/classes.html";
       const paymentUrl = classPaymentUrl(row.events, row.id, session.user.email);
@@ -456,7 +465,7 @@
     const description = localized(event, "description");
     const format = localized(event, "format");
     const locationText = localized(event, "location");
-    const formatter = new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", { dateStyle: "long" });
+    const formatter = new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", eventDateOptions(event.location, "long", eventHasScheduledDuration(event)));
     const date = event.starts_at ? formatter.format(new Date(event.starts_at)) : "";
     const endDate = event.ends_at ? formatter.format(new Date(event.ends_at)) : "";
     const when = date && endDate && date !== endDate ? `${date} – ${endDate}` : date;
@@ -581,8 +590,9 @@
     const locationText = localized(event, "location");
     const teacher = localized(event, "teacher");
     const image = publicImageUrl(event.image_path);
-    const date = event.starts_at ? fmtDate(event.starts_at) : "";
-    const end = event.ends_at ? fmtDate(event.ends_at) : "";
+    const includeTime = eventHasScheduledDuration(event);
+    const date = event.starts_at ? fmtDate(event.starts_at, event.location, includeTime) : "";
+    const end = event.ends_at ? fmtDate(event.ends_at, event.location, includeTime) : "";
     const when = date && end && date !== end ? `${date} – ${end}` : date;
     const price = event.price_mxn != null ? new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(Number(event.price_mxn)) : "";
     const paymentUrl = classPaymentUrl(event, "", "");
@@ -658,10 +668,10 @@
       const submit = form?.querySelector("button[type='submit']");
       const offerings = rows.filter((event) => event.registration_enabled);
       if (select) {
-        const formatter = new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", { dateStyle: "long" });
         const empty = language() === "en" ? "No registrations are open right now" : "No hay inscripciones abiertas por el momento";
         select.innerHTML = `<option value="">${offerings.length ? (language() === "en" ? "Choose a teaching" : "Elige una enseñanza") : empty}</option>` + offerings.map((event) => {
           const title = localized(event, "title");
+          const formatter = new Intl.DateTimeFormat(language() === "en" ? "en-US" : "es-MX", eventDateOptions(event.location, "long", eventHasScheduledDuration(event)));
           const date = event.starts_at ? formatter.format(new Date(event.starts_at)) : "";
           return `<option value="${esc(event.id)}">${esc(title)}${date ? ` · ${esc(date)}` : ""}</option>`;
         }).join("");
@@ -694,7 +704,7 @@
   }
 
   async function renderSanghaAlbums(target) {
-    const { data: albums, error } = await client.from("gallery_albums").select("*, events(title,starts_at,location)").eq("status", "PUBLISHED").order("sort_order", { ascending: true }).order("created_at", { ascending: true });
+    const { data: albums, error } = await client.from("gallery_albums").select("*, events(title,starts_at,ends_at,location)").eq("status", "PUBLISHED").order("sort_order", { ascending: true }).order("created_at", { ascending: true });
     if (error) throw error;
     const visibleAlbums = albums || [];
     if (!visibleAlbums.length) {
@@ -720,7 +730,7 @@
       const coverPath = album.cover_image_path || photos?.[0]?.image_path;
       const cover = publicImageUrl(coverPath);
       const remainingPhotos = (photos || []).filter((photo) => photo.image_path !== coverPath);
-      const context = [event?.title, event?.starts_at ? fmtDate(event.starts_at) : "", event?.location].filter(Boolean).join(" · ");
+      const context = [event?.title, event?.starts_at ? fmtDate(event.starts_at, event.location, eventHasScheduledDuration(event)) : "", event?.location].filter(Boolean).join(" · ");
       const photoMarkup = remainingPhotos.map((photo) => {
         const title = localized(photo, "title") || photo.title || "";
         const description = localized(photo, "description") || photo.description || "";

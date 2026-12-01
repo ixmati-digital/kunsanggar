@@ -140,6 +140,8 @@
 .real-home .footer-column a:hover{color:#fff}
 .real-home .footer-bottom{display:flex;justify-content:space-between;gap:20px;padding-top:18px;padding-bottom:22px;border-top:1px solid rgba(255,255,255,.16);color:rgba(255,255,255,.5);font-size:.76rem}
 .real-home :focus-visible{outline:3px solid #f0c276;outline-offset:3px}
+/* Keep the expanded institutional navigation inside laptop-width viewports. */
+@media(max-width:1450px){.real-home .nav{flex-wrap:wrap;padding-top:13px;padding-bottom:13px}.real-home .menu-toggle{display:block;margin-left:auto;border-color:rgba(255,255,255,.3);background:transparent}.real-home .menu-toggle span{width:19px;height:2px;margin:4px auto;background:#fff}.real-home .nav-links{display:none;flex:1 0 100%;order:4;align-items:stretch;gap:0;padding:15px 0 4px;white-space:normal}.real-home .nav-links.is-open{display:grid}.real-home .nav-tools{margin-left:auto}}
 @media(max-width:1100px){
   .real-home .nav{flex-wrap:wrap;padding-top:13px;padding-bottom:13px}
   .real-home .menu-toggle{display:block;margin-left:auto;border-color:rgba(255,255,255,.3);background:transparent}

@@ -48,6 +48,31 @@
     'Centro Budista · Kunsang Gar Internacional': 'Bön Center · Kunsang Gar International',
     'Copyright 2026 Kunsang Gar Internacional.': 'Copyright 2026 Kunsang Gar International.',
     'Testimonios': 'Testimonials',
+    'Publicaciones': 'Publications',
+    'Charlas abiertas': 'Open talks',
+    'Publicaciones de Kunsang Gar': 'Kunsang Gar publications',
+    'Libros de enseñanzas': 'Teaching books',
+    'Consulta y solicita las ediciones disponibles de las publicaciones de Kunsang Gar.': 'Explore and order available editions of Kunsang Gar publications.',
+    'Consulta las ediciones disponibles de libros y enseñanzas.': 'Browse available editions of books and teachings.',
+    'Consulta el catálogo de publicaciones de Kunsang Gar': 'Browse the Kunsang Gar publications catalogue',
+    'Consulta también el catálogo de publicaciones de Kunsang Gar ↗.': 'Also browse the Kunsang Gar publications catalogue ↗.',
+    'Enseñanza en video de Geshe Dangsong Namgyal.': 'Video teaching by Geshe Dangsong Namgyal.',
+    'Edición en inglés y segunda edición en español.': 'English edition and second Spanish edition.',
+    'Ediciones disponibles en inglés, español, portugués y ruso.': 'Editions are available in English, Spanish, Portuguese and Russian.',
+    'Ediciones disponibles en inglés y portugués.': 'Editions are available in English and Portuguese.',
+    'Ediciones disponibles en inglés, español y portugués.': 'Editions are available in English, Spanish and Portuguese.',
+    'Ver edición en inglés': 'View English edition',
+    'Ver edición en español': 'View Spanish edition',
+    'Ver edición en portugués': 'View Portuguese edition',
+    'Ver edición en ruso': 'View Russian edition',
+    'Los enlaces de compra se abren en la tienda editorial.': 'Purchase links open in the publisher’s store.',
+    'Charlas y enseñanzas': 'Talks and teachings',
+    'Enseñanzas compartidas en video y acceso al canal de Kunsang Gar.': 'Video teachings and access to the Kunsang Gar channel.',
+    'Ver transmisiones': 'View live streams',
+    'Ver archivo de videos': 'Browse the video archive',
+    'Video de práctica': 'Practice video',
+    'Trul khor de los cinco vientos': 'Trul Khor of the Five Winds',
+    'Canal de Kunsang Gar': 'Kunsang Gar channel',
     'VOCES DE LA COMUNIDAD': 'VOICES OF THE COMMUNITY',
     'Conoce las experiencias de nuestra comunidad.': 'Learn about the experiences of our community.',
     'Consulta las clases disponibles.': 'Browse the available classes.',
@@ -768,6 +793,8 @@
     account: ['Practitioner area | Kunsang Gar International', 'Access programs, resources and authorized teachings.'],
     teachings: ['Teachings | Kunsang Gar International', 'Study, contemplation and practice with Kunsang Gar.'],
     library: ['Library | Kunsang Gar International', 'Authorized resources for study and practice.']
+    , publications: ['Publications | Kunsang Gar International', 'Books and teachings published by Kunsang Gar.']
+    , charlas: ['Open talks | Kunsang Gar International', 'Video teachings and public talks from Kunsang Gar.']
     , 'payment-success': ['Payment received | Kunsang Gar International', 'Payment return status for Kunsang Gar.']
     , 'payment-pending': ['Payment pending | Kunsang Gar International', 'Pending payment status for Kunsang Gar.']
     , 'payment-failure': ['Payment not completed | Kunsang Gar International', 'Payment result for Kunsang Gar.']
