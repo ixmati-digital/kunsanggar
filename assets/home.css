@@ -26,9 +26,11 @@
 .real-home .practitioner-link span{color:var(--ochre);font-size:1rem}
 .real-home .home-hero{padding:84px 0 76px;background:var(--indigo);color:#fff;border-bottom:1px solid rgba(255,255,255,.16)}
 .real-home .home-hero-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(360px,.92fr);gap:70px;align-items:center}
-.real-home .home-hero-copy{max-width:680px}
+.real-home .home-hero-copy{max-width:680px;container-type:inline-size}
 .real-home .home-hero .eyebrow{color:var(--ochre)}
 .real-home .home-hero h1{max-width:700px;margin:0;font-family:Georgia,serif;font-size:clamp(3.4rem,7vw,7.1rem);line-height:.92;letter-spacing:0}
+/* Keep the institution name at full words, including on narrow desktop columns. */
+.real-home .home-hero #hero-title{overflow-wrap:normal;word-break:normal;hyphens:none;text-wrap:balance;font-size:clamp(2.125rem,7vw,7.1rem);font-size:clamp(1.75rem,13cqi,7.1rem)}
 .real-home .hero-display{max-width:610px;margin:22px 0 18px;color:#e9d6af;font-family:Georgia,serif;font-size:clamp(1.6rem,3vw,2.8rem);line-height:1.03}
 .real-home .home-hero .hero-copy{max-width:650px;margin:0 0 28px;color:rgba(255,255,255,.82);font-size:1rem;line-height:1.7}
 .real-home .hero-note{max-width:580px;margin:25px 0 0;padding-left:16px;border-left:2px solid var(--ochre);color:rgba(255,255,255,.7);font-size:.88rem}

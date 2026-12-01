@@ -59,6 +59,11 @@
 .root-page-note{padding:22px;background:var(--paper-deep);border-left:3px solid var(--coral);color:#514c54}
 .root-page-note strong{display:block;margin-bottom:6px;color:var(--coral)}
 .root-page-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+/* The catalog wraps whole sections; do not put its nested card grid in one column. */
+.root-page-cards[data-program-catalog]{grid-template-columns:minmax(0,1fr);gap:32px}
+.root-page-cards:is([data-public-classes],[data-public-programs],[data-upcoming-events],[data-past-events]),[data-program-catalog] .root-page-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:stretch}
+.root-page-cards:is([data-public-classes],[data-public-programs],[data-upcoming-events],[data-past-events])>.root-page-note,[data-program-catalog] .root-page-cards>.root-page-note{grid-column:1/-1}
+.root-page-cards:is([data-public-classes],[data-public-programs],[data-upcoming-events],[data-past-events]) .root-page-card h3,[data-program-catalog] .root-page-card h3{word-break:normal;hyphens:auto;overflow-wrap:break-word}
 .root-page-card{padding:24px;border-top:4px solid var(--ochre);background:#fff;border:1px solid rgba(26,24,49,.14)}
 .root-page-card:nth-child(2){border-top-color:var(--coral)}
 .root-page-card:nth-child(3){border-top-color:var(--sage)}

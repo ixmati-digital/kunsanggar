@@ -81,6 +81,10 @@
     'Inicio': 'Home',
     'Clases': 'Classes',
     'Clases sabatinas': 'Saturday classes',
+    'Cargando clase…': 'Loading class…',
+    'Consulta las clases disponibles.': 'Browse the available classes.',
+    'Consulta los programas disponibles.': 'Browse the available programs.',
+    'No fue posible cargar los programas. Inténtalo más tarde.': 'Programs could not be loaded. Please try again later.',
     'Cargando clases y programas…': 'Loading classes and programs…',
     'Ver clases públicas': 'Browse public classes',
     'Ver clases sabatinas': 'View Saturday classes',
@@ -989,6 +993,10 @@
     });
     const protectedTerms = [];
     output = output
+      .replace(/Andrea del Sarto/gi, (match) => {
+        protectedTerms.push(match);
+        return `\uE000${protectedTerms.length - 1}\uE001`;
+      })
       .replace(/Mercado Pago/gi, (match) => {
         protectedTerms.push(match);
         return `\uE000${protectedTerms.length - 1}\uE001`;
@@ -1045,7 +1053,7 @@
     document.querySelectorAll('.submenu-toggle').forEach((button) => button.setAttribute('aria-label', 'Open submenu'));
     document.querySelectorAll('[aria-label]').forEach((element) => {
       const value = element.getAttribute('aria-label');
-      if (value && value !== 'Language') element.setAttribute('aria-label', translated(value));
+      if (value && !element.closest('.language-switcher')) element.setAttribute('aria-label', translated(value));
     });
     document.querySelectorAll('img[alt]').forEach((img) => {
       const alt = img.getAttribute('alt');
@@ -1059,7 +1067,8 @@
     const host = document.querySelector('.nav-tools') || document.querySelector('.nav-cta')?.parentElement || nav;
     const wrapper = document.createElement('div');
     wrapper.className = 'language-switcher';
-    wrapper.setAttribute('aria-label', 'Language');
+    wrapper.setAttribute('role', 'group');
+    wrapper.setAttribute('aria-label', lang === 'en' ? 'Language' : 'Idioma');
     ['es', 'en'].forEach((code, index) => {
       if (index) {
         const separator = document.createElement('span');
@@ -1071,6 +1080,7 @@
       button.type = 'button';
       button.textContent = code.toUpperCase();
       button.dataset.lang = code;
+      button.setAttribute('aria-label', code === 'es' ? 'Español (ES)' : 'English (EN)');
       button.className = code === lang ? 'language-current' : '';
       button.setAttribute('aria-pressed', String(code === lang));
       button.addEventListener('click', () => {
@@ -1139,9 +1149,6 @@
     updateMeta();
     translateTextNodes();
     translateAttributes();
-    document.querySelectorAll('.footer-bottom span:last-child').forEach((span) => {
-      if (lang === 'en') span.textContent = 'EN';
-    });
     if (lang === 'en') {
       const observer = new MutationObserver((mutations) => {
         mutations.forEach((mutation) => {
