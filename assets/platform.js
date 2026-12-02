@@ -357,6 +357,7 @@
     loginView();
   }
 
+  const canSelfEnroll = (program) => program.access_level === "PUBLIC" && program.allow_self_enrollment === true;
   function programCard(program, { enrolled = false } = {}) {
     const title = localized(program, "title");
     const description = localized(program, "description");
@@ -366,29 +367,64 @@
     const meta = [levels[program.level] || program.level, program.teacher].filter(Boolean).join(" · ");
     const action = enrolled
       ? `<a class="btn small" href="/library/?program=${encodeURIComponent(program.id)}">${language() === "en" ? "Continue studying" : "Continuar estudiando"}</a>`
-      : program.allow_self_enrollment
+      : canSelfEnroll(program)
       ? `<button class="btn small" type="button" data-enroll-program="${esc(program.id)}">${program.enrollment_payment_mode === "FREE" ? (language() === "en" ? "Enroll for free" : "Inscribirme gratis") : (language() === "en" ? "Request enrollment" : "Solicitar inscripción")}</button>`
       : `<a class="btn small" href="/library/?program=${encodeURIComponent(program.id)}">${language() === "en" ? "View materials" : "Ver materiales"}</a>`;
-    return `<article class="root-page-card" id="program-${esc(program.id)}" tabindex="-1"><h3>${esc(title)}</h3>${description ? `<p>${esc(description)}</p>` : ""}${meta ? `<p class="platform-meta">${esc(meta)}</p>` : ""}<div class="root-page-actions">${action}</div></article>`;
+    return `<article class="root-page-card" id="program-${esc(program.id)}" tabindex="-1"><h3>${esc(title)}</h3>${description ? `<p>${esc(description)}</p>` : ""}${meta ? `<p class="platform-meta">${esc(meta)}</p>` : ""}<div class="root-page-actions">${action}</div><p data-program-request-status class="platform-meta" role="status" aria-live="polite" hidden></p></article>`;
   }
 
   async function renderProgramList(target, { selfEnrollOnly = false, emptyMessage } = {}) {
     const { data, error } = await client.from("programs").select("*").eq("status", "PUBLISHED").order("created_at", { ascending: false });
     if (error) throw error;
     const available = data || [];
-    const rows = selfEnrollOnly ? available.filter((program) => program.allow_self_enrollment) : available;
+    const rows = selfEnrollOnly ? available.filter(canSelfEnroll) : available;
     const defaultEmptyMessage = selfEnrollOnly
       ? (language() === "en" ? "No programs are open for direct enrollment. See the public classes above." : "No hay programas con inscripción directa abierta. Consulta las clases públicas que aparecen arriba.")
       : (language() === "en" ? "No programs are available right now." : "No hay programas disponibles por el momento.");
     target.innerHTML = rows.length ? rows.map(programCard).join("") : `<div class="root-page-note">${emptyMessage || defaultEmptyMessage}</div>`;
-    target.querySelectorAll("[data-enroll-program]").forEach((button) => button.addEventListener("click", () => enrollInProgram(button.dataset.enrollProgram)));
+    bindProgramRequests(target);
   }
 
-  async function enrollInProgram(programId) {
+  function programRequestStatus(button, message, kind = "info") {
+    const inline = button?.closest("article")?.querySelector("[data-program-request-status]");
+    const output = inline || document.querySelector("[data-program-return-status]");
+    if (!output) { status(message, kind); return; }
+    output.textContent = message;
+    output.dataset.status = kind;
+    output.hidden = false;
+    if (!inline) output.scrollIntoView({ block: "nearest" });
+  }
+
+  function bindProgramRequests(target) {
+    target.querySelectorAll("[data-enroll-program]").forEach((button) => button.addEventListener("click", () => runProgramRequest(button.dataset.enrollProgram, button)));
+  }
+
+  async function runProgramRequest(programId, button) {
+    if (button) button.disabled = true;
+    programRequestStatus(button, language() === "en" ? "Saving your request…" : "Guardando tu solicitud…");
+    try {
+      const saved = await enrollInProgram(programId, button);
+      if (saved && button) button.textContent = language() === "en" ? "Request saved" : "Solicitud registrada";
+      else if (button) button.disabled = false;
+    } catch (error) {
+      console.error("Kunsang Gar enrollment", error);
+      if (button) button.disabled = false;
+      const en = language() === "en";
+      const body = String(error?.message || "");
+      const message = error?.code === "PGRST202" || error?.code === "42883"
+        ? (en ? "The enrollment service is not available yet. No request was saved." : "El servicio de inscripción aún no está disponible. No se guardó una solicitud.")
+        : error?.code === "42501" && /not open/i.test(body)
+          ? (en ? "Registration is not open for this program." : "La inscripción a este programa no está abierta.")
+          : (en ? "We could not confirm that your request was saved. Try again." : "No se pudo confirmar que tu solicitud se guardara. Inténtalo de nuevo.");
+      programRequestStatus(button, message, "error");
+    }
+  }
+
+  async function enrollInProgram(programId, button) {
     const session = await current();
-    const programPath = `/programs/?enroll=${encodeURIComponent(programId)}`;
+    const programPath = `/programs/?enroll=${encodeURIComponent(programId)}&lang=${language()}`;
     if (!session) {
-      window.location.href = `/account/?next=${encodeURIComponent(programPath)}`;
+      window.location.href = `/account/?next=${encodeURIComponent(programPath)}&lang=${language()}`;
       return;
     }
     const { data: existing, error: lookupError } = await client.from("enrollments").select("id,status").eq("user_id", session.user.id).eq("program_id", programId).maybeSingle();
@@ -398,7 +434,7 @@
       return;
     }
     if (existing?.status === "CANCELLED") {
-      status(language() === "en" ? "Contact Kunsang Gar to request reactivation." : "Contacta a Kunsang Gar para solicitar la reactivación.", "error");
+      programRequestStatus(button, language() === "en" ? "Contact Kunsang Gar to request reactivation." : "Contacta a Kunsang Gar para solicitar la reactivación.", "error");
       return;
     }
     const { data: result, error } = await client.rpc("request_program_enrollment", { p_program_id: programId });
@@ -408,7 +444,13 @@
       window.location.assign(`/library/?program=${encodeURIComponent(programId)}`);
       return;
     }
-    status(language() === "en" ? "Your request is saved. Access remains pending until the program’s payment setup or verified payment is complete." : "Tu solicitud quedó registrada. El acceso sigue pendiente de que se configure el pago del programa o se verifique el pago correspondiente.");
+    if (result === "CANCELLED") {
+      programRequestStatus(button, language() === "en" ? "This request is closed. Contact the team for help." : "Esta solicitud está cerrada. Consulta al equipo para recibir ayuda.", "error");
+      return;
+    }
+    if (result !== "PENDING") throw new Error("Unexpected enrollment status");
+    programRequestStatus(button, language() === "en" ? "Your request is saved. Access remains pending until eligibility is verified." : "Tu solicitud quedó registrada. El acceso sigue pendiente de verificación.", "success");
+    return true;
   }
 
   async function loadPrograms(target) {
@@ -441,7 +483,7 @@
       }
       const enrolledPrograms = publishedPrograms.filter((program) => activeProgramIds.has(program.id));
       const pendingPrograms = publishedPrograms.filter((program) => pendingProgramIds.has(program.id));
-      const programs = publishedPrograms.filter((program) => program.allow_self_enrollment && !activeProgramIds.has(program.id) && !pendingProgramIds.has(program.id));
+      const programs = publishedPrograms.filter((program) => canSelfEnroll(program) && !activeProgramIds.has(program.id) && !pendingProgramIds.has(program.id));
       const now = Date.now();
       const events = (eventResult.data || []).filter((event) => {
         const date = event.ends_at || event.starts_at;
@@ -461,9 +503,15 @@
           linkedProgram.scrollIntoView({ block: "start" });
         }
       }
-      target.querySelectorAll("[data-enroll-program]").forEach((button) => button.addEventListener("click", () => enrollInProgram(button.dataset.enrollProgram)));
+      bindProgramRequests(target);
       const programId = new URLSearchParams(location.search).get("enroll");
-      if (programId) await enrollInProgram(programId);
+      if (programId && session) {
+        const cleanUrl = new URL(location.href);
+        cleanUrl.searchParams.delete("enroll");
+        history.replaceState(history.state, "", cleanUrl);
+        const button = [...target.querySelectorAll("[data-enroll-program]")].find((el) => el.dataset.enrollProgram === programId);
+        await runProgramRequest(programId, button);
+      }
     } catch (error) { showCatalogError(); fail(error); }
   }
 
