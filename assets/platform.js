@@ -369,7 +369,7 @@
       : program.allow_self_enrollment
       ? `<button class="btn small" type="button" data-enroll-program="${esc(program.id)}">${program.enrollment_payment_mode === "FREE" ? (language() === "en" ? "Enroll for free" : "Inscribirme gratis") : (language() === "en" ? "Request enrollment" : "Solicitar inscripción")}</button>`
       : `<a class="btn small" href="/library/?program=${encodeURIComponent(program.id)}">${language() === "en" ? "View materials" : "Ver materiales"}</a>`;
-    return `<article class="root-page-card"><h3>${esc(title)}</h3>${description ? `<p>${esc(description)}</p>` : ""}${meta ? `<p class="platform-meta">${esc(meta)}</p>` : ""}<div class="root-page-actions">${action}</div></article>`;
+    return `<article class="root-page-card" id="program-${esc(program.id)}" tabindex="-1"><h3>${esc(title)}</h3>${description ? `<p>${esc(description)}</p>` : ""}${meta ? `<p class="platform-meta">${esc(meta)}</p>` : ""}<div class="root-page-actions">${action}</div></article>`;
   }
 
   async function renderProgramList(target, { selfEnrollOnly = false, emptyMessage } = {}) {
@@ -449,11 +449,18 @@
       });
       const sections = [];
       if (enrolledPrograms.length) sections.push(`<section class="programs-student-section" aria-labelledby="my-programs-heading"><h2 id="my-programs-heading">${language() === "en" ? "My programs" : "Mis programas"}</h2><div class="root-page-cards">${enrolledPrograms.map((program) => programCard(program, { enrolled: true })).join("")}</div></section>`);
-      if (pendingPrograms.length) sections.push(`<section class="programs-student-section" aria-labelledby="pending-programs-heading"><h2 id="pending-programs-heading">${language() === "en" ? "Requests awaiting review" : "Solicitudes en revisión"}</h2><div class="root-page-cards">${pendingPrograms.map((program) => `<article class="root-page-card"><h3>${esc(localized(program, "title"))}</h3><p>${language() === "en" ? "Your request is saved. The team will review it before enabling access." : "Tu solicitud está registrada. El equipo la revisará antes de habilitar el acceso."}</p><div class="root-page-actions"><a class="btn small secondary" href="/account/">${language() === "en" ? "View my account" : "Ver mi cuenta"}</a></div></article>`).join("")}</div></section>`);
+      if (pendingPrograms.length) sections.push(`<section class="programs-student-section" aria-labelledby="pending-programs-heading"><h2 id="pending-programs-heading">${language() === "en" ? "Requests awaiting review" : "Solicitudes en revisión"}</h2><div class="root-page-cards">${pendingPrograms.map((program) => `<article class="root-page-card" id="program-${esc(program.id)}" tabindex="-1"><h3>${esc(localized(program, "title"))}</h3><p>${language() === "en" ? "Your request is saved. The team will review it before enabling access." : "Tu solicitud está registrada. El equipo la revisará antes de habilitar el acceso."}</p><div class="root-page-actions"><a class="btn small secondary" href="/account/">${language() === "en" ? "View my account" : "Ver mi cuenta"}</a></div></article>`).join("")}</div></section>`);
       const publicCards = [...events.map((event) => eventCard(event)), ...programs.map((program) => programCard(program))];
       if (publicCards.length) sections.push(`<section aria-labelledby="open-classes-heading"><h2 id="open-classes-heading">${language() === "en" ? "Open classes and programs" : "Clases y programas abiertos"}</h2><div class="root-page-cards">${publicCards.join("")}</div></section>`);
       if (!sections.length) sections.push(`<div class="root-page-note">${language() === "en" ? "No class registrations are open in this catalog right now. Browse all public classes and activities." : "No hay inscripciones abiertas en este catálogo por el momento. Consulta las clases y actividades públicas."}<div class="root-page-actions"><a class="btn small" href="/classes.html#sadhana">${language() === "en" ? "Browse public classes" : "Ver clases abiertas"}</a></div></div>`);
       target.innerHTML = sections.join("");
+      if (/^#program-[0-9a-f-]{36}$/i.test(location.hash)) {
+        const linkedProgram = document.getElementById(location.hash.slice(1));
+        if (linkedProgram && target.contains(linkedProgram)) {
+          linkedProgram.focus({ preventScroll: true });
+          linkedProgram.scrollIntoView({ block: "start" });
+        }
+      }
       target.querySelectorAll("[data-enroll-program]").forEach((button) => button.addEventListener("click", () => enrollInProgram(button.dataset.enrollProgram)));
       const programId = new URLSearchParams(location.search).get("enroll");
       if (programId) await enrollInProgram(programId);

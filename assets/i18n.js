@@ -30,6 +30,7 @@
     'Consulta espiritual': 'Spiritual consultation',
     'Modalidades y espacios de participación': 'Formats and ways to participate',
     'Reunión de práctica en la playa con banderas de colores': 'Practice gathering on a beach with colorful flags',
+    'Geshe Dangsong Namgyal sentado en un paisaje de montaña': 'Geshe Dangsong Namgyal seated in a mountain landscape',
     'Geshe Dangsong Namgyal sentado con túnica amarilla': 'Geshe Dangsong Namgyal seated in a yellow robe',
     'Ilustración de meditación para la certificación Naljor': 'Meditation illustration for Naljor certification',
     'Representación de Sidpa Gyalmo': 'Representation of Sidpa Gyalmo',
@@ -982,7 +983,7 @@
   }
 
   function translated(value) {
-    if (lang === 'es') return value;
+    if (lang === 'es' || normalize(value) === 'ES · EN') return value;
     const map = dictionary();
     const exact = map[normalize(value)];
     if (exact) return value.replace(normalize(value), exact);
@@ -1026,7 +1027,7 @@
     const map = dictionary();
     root.querySelectorAll?.('p,h1,h2,h3,h4,figcaption,li').forEach((element) => {
       if (element.closest('.language-switcher')) return;
-      if (element.querySelector('[data-user-name], [data-user-email], [data-user-role]')) return;
+      if (element.querySelector('a, button, [data-user-name], [data-user-email], [data-user-role]')) return;
       const source = normalize(element.textContent || '');
       const exact = map[source];
       if (exact) element.textContent = exact;

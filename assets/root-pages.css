@@ -60,6 +60,7 @@
 .root-page-note strong{display:block;margin-bottom:6px;color:var(--coral)}
 .root-page-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 /* The catalog wraps whole sections; do not put its nested card grid in one column. */
+[data-program-catalog] article[id^="program-"]{scroll-margin-top:7rem}
 .root-page-cards[data-program-catalog]{grid-template-columns:minmax(0,1fr);gap:32px}
 .root-page-cards:is([data-public-classes],[data-public-programs],[data-upcoming-events],[data-past-events]),[data-program-catalog] .root-page-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:stretch}
 .root-page-cards:is([data-public-classes],[data-public-programs],[data-upcoming-events],[data-past-events])>.root-page-note,[data-program-catalog] .root-page-cards>.root-page-note{grid-column:1/-1}
