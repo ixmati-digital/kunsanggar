@@ -577,6 +577,9 @@
       'Kunsang significa siempre excelente, todo bueno, completo, perfecto y siempre positivo. Kunsang representa la bondad para todos, en todas partes, en todo momento y en todas las circunstancias. Gar significa sitio o lugar.': 'Kunsang means always excellent, completely good, whole, perfect and always positive. Kunsang represents goodness for everyone, everywhere, at all times and in every circumstance. Gar means camp or place.'
     },
     'geshe-dangsong': {
+      'Donativos': 'Donations',
+      'Apoya las enseñanzas de Kunsang Gar': 'Support the teachings of Kunsang Gar',
+      'Si deseas contribuir a la continuidad de las enseñanzas, puedes hacer un donativo voluntario a través de Mercado Pago.': 'If you would like to help keep the teachings going, you can make a voluntary donation through Mercado Pago.',
       'Maestro, erudito y autor': 'Teacher, scholar and author',
       'Una trayectoria de estudio, práctica y enseñanza de Dzogchen Puro, tradición Bön y visión Rimé.': 'A life of study, practice and teaching in Pure Dzogchen, the Bön tradition and the Rimé vision.',
       'El camino hacia el Dzogchen Puro': 'The path to Pure Dzogchen',
