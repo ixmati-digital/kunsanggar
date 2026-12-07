@@ -53,6 +53,8 @@
     'Charlas abiertas': 'Open talks',
     'Publicaciones de Kunsang Gar': 'Kunsang Gar publications',
     'Libros de enseñanzas': 'Teaching books',
+    'Libros y enseñanzas de Geshe Dangsong Namgyal.': 'Books and teachings by Geshe Dangsong Namgyal.',
+    'Ediciones disponibles': 'Available editions',
     'Consulta y solicita las ediciones disponibles de las publicaciones de Kunsang Gar.': 'Explore and order available editions of Kunsang Gar publications.',
     'Consulta las ediciones disponibles de libros y enseñanzas.': 'Browse available editions of books and teachings.',
     'Consulta el catálogo de publicaciones de Kunsang Gar': 'Browse the Kunsang Gar publications catalogue',
@@ -811,7 +813,7 @@
     account: ['Practitioner area | Kunsang Gar International', 'Access programs, resources and authorized teachings.'],
     teachings: ['Teachings | Kunsang Gar International', 'Study, contemplation and practice with Kunsang Gar.'],
     library: ['Library | Kunsang Gar International', 'Authorized resources for study and practice.']
-    , publications: ['Publications | Kunsang Gar International', 'Books and teachings published by Kunsang Gar.']
+    , publications: ['Namkha Publications | Kunsang Gar International', 'Books and teachings published by Kunsang Gar.']
     , charlas: ['Open talks | Kunsang Gar International', 'Video teachings and public talks from Kunsang Gar.']
     , 'payment-success': ['Payment received | Kunsang Gar International', 'Payment return status for Kunsang Gar.']
     , 'payment-pending': ['Payment pending | Kunsang Gar International', 'Pending payment status for Kunsang Gar.']
