@@ -19,8 +19,12 @@
       return url.protocol === "https:" ? url.toString() : "";
     } catch { return ""; }
   };
-  const hasConfiguredClassPrice = (event) => event?.registration_enabled === true && Number.isFinite(Number(event?.price_mxn)) && Number(event?.price_mxn) > 0;
-  const classPaymentUrl = (event, registrationId, email) => safePaymentUrl(event?.payment_url) || (hasConfiguredClassPrice(event) ? stripeClassPaymentUrl(registrationId, email) : "");
+  // The December 2026 Four Bardos event ended at 18:00 in Mexico City.
+  const registrationHasEnded = (event) =>
+    event?.slug === "bardo-y-phowa-2026" && Date.now() >= Date.parse("2026-12-07T00:00:00Z");
+  const registrationIsOpen = (event) => event?.registration_enabled === true && !registrationHasEnded(event);
+  const hasConfiguredClassPrice = (event) => registrationIsOpen(event) && Number.isFinite(Number(event?.price_mxn)) && Number(event?.price_mxn) > 0;
+  const classPaymentUrl = (event, registrationId, email) => registrationHasEnded(event) ? "" : safePaymentUrl(event?.payment_url) || (hasConfiguredClassPrice(event) ? stripeClassPaymentUrl(registrationId, email) : "");
   const classPaymentProvider = (event) => {
     const configuredUrl = safePaymentUrl(event?.payment_url);
     if (!configuredUrl) return "Stripe";
@@ -312,7 +316,9 @@
       const amountText = paymentReady
         ? new Intl.NumberFormat(language() === "en" ? "en-US" : "es-MX", { style: "currency", currency: "MXN", maximumFractionDigits: 2 }).format(Number(row.events.price_mxn))
         : "";
-      const paymentAmount = safePaymentUrl(row.events?.payment_url)
+      const paymentAmount = registrationHasEnded(row.events)
+        ? (language() === "en" ? "This event has ended. No new payments are available here." : "Este evento ya terminó. Aquí no se pueden iniciar nuevos pagos.")
+        : safePaymentUrl(row.events?.payment_url)
         ? (language() === "en" ? `Continue using ${provider}${amountText ? ` and enter ${amountText}` : ""}. Payment remains pending until the team verifies it.` : `Continúa con ${provider}${amountText ? ` e ingresa ${amountText}` : ""}. El pago seguirá pendiente hasta que el equipo lo verifique.`)
         : paymentReady
           ? (language() === "en" ? `Stripe contribution: MXN $${Number(row.events.price_mxn).toLocaleString("en-US")}.` : `Aportación indicada: $${Number(row.events.price_mxn).toLocaleString("es-MX")} MXN.`)
@@ -525,7 +531,7 @@
     const endDate = event.ends_at ? formatter.format(new Date(event.ends_at)) : "";
     const when = date && endDate && date !== endDate ? `${date} – ${endDate}` : date;
     const image = publicImageUrl(event.image_path);
-    const registration = past ? "" : event.registration_enabled
+    const registration = past ? "" : registrationIsOpen(event)
         ? (campaignRegistration
           ? `<a class="btn small" href="#visit-registration" data-visit-event="${esc(event.id)}">${language() === "en" ? "Register for this teaching" : "Inscribirme a esta enseñanza"}</a>`
           : `<a class="btn small" href="/class.html?slug=${encodeURIComponent(event.slug)}">${language() === "en" ? "Details and registration" : "Detalles e inscripción"}</a>`)
@@ -550,7 +556,7 @@
     }
     const { data, error } = await client.from("class_registrations").select("id,status,payment_status,events(title,title_en,slug,starts_at,registration_enabled,price_mxn,payment_url)").eq("user_id", session.user.id).order("created_at", { ascending: false });
     if (error) throw error;
-    const pending = (data || []).filter((row) => ["PENDING", "APPROVED"].includes(row.status) && !["CONFIRMED", "WAIVED"].includes(row.payment_status) && row.events?.registration_enabled);
+    const pending = (data || []).filter((row) => ["PENDING", "APPROVED"].includes(row.status) && !["CONFIRMED", "WAIVED"].includes(row.payment_status) && registrationIsOpen(row.events));
     if (!pending.length) return;
     const entries = pending.map((row) => {
       const title = localized(row.events, "title") || (language() === "en" ? "Your class" : "Tu clase");
@@ -597,7 +603,7 @@
     const event = await client.from("events").select("slug,title,registration_enabled,price_mxn,payment_url").eq("id", eventId).eq("status", "PUBLISHED").maybeSingle();
     if (event.error) throw event.error;
     if (!event.data) throw new Error(language() === "en" ? "This class is no longer available." : "La clase ya no está disponible.");
-    if (!event.data.registration_enabled) throw new Error(language() === "en" ? "Registration is not open for this activity." : "La inscripción no está abierta para esta actividad.");
+    if (!registrationIsOpen(event.data)) throw new Error(language() === "en" ? "Registration is not open for this activity." : "La inscripción no está abierta para esta actividad.");
     if (!session) {
       const next = `/class.html?slug=${encodeURIComponent(event.data.slug)}&register=1`;
       window.location.href = `/account/?next=${encodeURIComponent(next)}`;
@@ -653,9 +659,11 @@
     const paymentUrl = classPaymentUrl(event, "", "");
     const paymentProvider = classPaymentProvider(event);
     const paymentReady = Boolean(paymentUrl);
-    const registrationAction = event.registration_enabled
+    const registrationAction = registrationIsOpen(event)
         ? `<p>${paymentReady ? (language() === "en" ? `Continue to ${paymentProvider}. Access remains pending until the payment is verified; returning here does not confirm it.` : `Continúa a ${paymentProvider}. El acceso seguirá pendiente hasta verificar el pago; volver aquí no lo confirma.`) : (language() === "en" ? "Registration is available. Payment details are not configured yet, so this request will be saved without starting a payment." : "La inscripción está disponible. Los datos de pago aún no están configurados; la solicitud se guardará sin iniciar un cobro.")}</p><button class="btn" type="button" data-register-class data-event-id="${esc(event.id)}">${language() === "en" ? (paymentReady ? `Request registration and continue to ${paymentProvider}` : "Request registration") : (paymentReady ? `Solicitar inscripción y continuar a ${paymentProvider}` : "Solicitar inscripción")}</button><p><a href="/account/">${language() === "en" ? "View my account and registrations" : "Ver mi cuenta e inscripciones"}</a></p>`
-        : `<p>${language() === "en" ? "Registration is not open yet." : "El registro aún no está abierto."}</p>`;
+         : registrationHasEnded(event)
+          ? `<p>${language() === "en" ? "This event has ended. Registration is closed." : "Este evento ya terminó. La inscripción está cerrada."}</p><p><a href="/account/">${language() === "en" ? "View my account and registrations" : "Ver mi cuenta e inscripciones"}</a></p>`
+          : `<p>${language() === "en" ? "Registration is not open yet." : "El registro aún no está abierto."}</p>`;
     target.innerHTML = `${image ? `<img class="event-card-image" src="${esc(image)}" alt="${esc(title)}">` : ""}<p class="eyebrow">${language() === "en" ? "Class" : "Clase"}</p><h1>${esc(title)}</h1>${when ? `<p class="platform-meta">${esc(when)}</p>` : ""}${teacher ? `<p><strong>${language() === "en" ? "Teacher:" : "Maestro:"}</strong> ${esc(teacher)}</p>` : ""}${format ? `<p><strong>${language() === "en" ? "Format:" : "Modalidad:"}</strong> ${esc(format)}</p>` : ""}${locationText ? `<p><strong>${language() === "en" ? "Location:" : "Lugar:"}</strong> ${esc(locationText)}</p>` : ""}${price ? `<p><strong>${language() === "en" ? "Price:" : "Precio:"}</strong> ${esc(price)}</p>` : ""}${description ? `<p>${esc(description)}</p>` : ""}<div data-platform-status class="root-page-note" hidden role="status" aria-live="polite"></div>${registrationAction}`;
     document.querySelector("[data-register-class]")?.addEventListener("click", async (clickEvent) => {
       const button = clickEvent.currentTarget;
@@ -664,7 +672,7 @@
       catch (error) { button.disabled = false; fail(error); }
     });
     const session = await current();
-    if (session && event.registration_enabled) {
+    if (session && registrationIsOpen(event)) {
       const { data: registration, error: registrationError } = await client.from("class_registrations").select("id,status,payment_status").eq("event_id", event.id).eq("user_id", session.user.id).maybeSingle();
       if (registrationError) throw registrationError;
       const button = document.querySelector("[data-register-class]");
@@ -693,7 +701,7 @@
         }
       }
     }
-    if (params.get("register") === "1") await registerForClass(event.id).catch(fail);
+    if (params.get("register") === "1" && !registrationHasEnded(event)) await registerForClass(event.id).catch(fail);
   }
 
   async function renderTestimonials(target) {
@@ -721,7 +729,7 @@
       const form = document.querySelector("[data-visit-registration]");
       const select = form?.querySelector("select[name='event_id']");
       const submit = form?.querySelector("button[type='submit']");
-      const offerings = rows.filter((event) => event.registration_enabled);
+      const offerings = rows.filter(registrationIsOpen);
       if (select) {
         const empty = language() === "en" ? "No registrations are open right now" : "No hay inscripciones abiertas por el momento";
         select.innerHTML = `<option value="">${offerings.length ? (language() === "en" ? "Choose a teaching" : "Elige una enseñanza") : empty}</option>` + offerings.map((event) => {
