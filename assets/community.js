@@ -37,6 +37,15 @@
     if (!name || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(name) || ['Miembro de Kunsang Gar', 'Kunsang Gar member'].includes(name)) return t('nameFallback');
     return name;
   };
+  // Keep only the two known rollout-test tombstones out of the forum UI.
+  // Existing records and all ordinary moderation stay unchanged.
+  const temporaryQaTitles = new Set([
+    '[prueba técnica temporal] privacidad d8b9960',
+    '[prueba técnica temporal] comunidad 361070a'
+  ]);
+  const isMemberVisible = (post) => post.status !== 'DELETED' || !temporaryQaTitles.has(
+    String(post.title ?? '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase()
+  );
   const formatDate = (value) => new Intl.DateTimeFormat(en ? 'en-US' : 'es-MX', {dateStyle:'medium', timeStyle:'short'}).format(new Date(value));
   let user = null;
   let moderator = false;
@@ -92,7 +101,7 @@
   async function loadList() {
     const {data, error} = await client.from('community_posts').select('id,title,body,author_id,author_name,status,created_at,updated_at').order('created_at', {ascending:false}).limit(100);
     if (error) throw error;
-    const rows = data || [];
+    const rows = (data || []).filter(isMemberVisible);
     const list = rows.length ? rows.map((post) => postMarkup(post)).join('') : `<div class="community-empty">${esc(t('noPosts'))}</div>`;
     root.innerHTML = `<div class="community-grid">${composer()}<section class="community-list-column" aria-label="${esc(t('title'))}"><div class="community-post-list">${list}</div></section></div>`;
     bindActions();
@@ -100,7 +109,7 @@
 
   async function loadDetail(id) {
     const post = await getPost(id);
-    if (!post) { root.innerHTML = `<div class="community-empty">${esc(t('missing'))}</div>`; return; }
+    if (!post || !isMemberVisible(post)) { root.innerHTML = `<div class="community-empty">${esc(t('missing'))}</div>`; return; }
     const {data: replies, error} = await client.from('community_replies').select('id,post_id,body,author_id,author_name,status,created_at,updated_at').eq('post_id', id).order('created_at', {ascending:true});
     if (error) throw error;
     const replyRows = replies || [];
