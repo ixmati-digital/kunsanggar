@@ -149,6 +149,7 @@
     'Trul khor de los cinco vientos': 'Trul Khor of the Five Winds',
     'Canal de Kunsang Gar': 'Kunsang Gar channel',
     'VOCES DE LA COMUNIDAD': 'VOICES OF THE COMMUNITY',
+    'Voces de la comunidad': 'Voices from the community',
     'Conoce las experiencias de nuestra comunidad.': 'Learn about the experiences of our community.',
     'Consulta las clases disponibles.': 'Browse the available classes.',
     'Consulta los programas disponibles.': 'Browse the available programs.',
@@ -1103,7 +1104,7 @@
     if (lang === 'es' || !root) return;
     const map = dictionary();
     root.querySelectorAll?.('p,h1,h2,h3,h4,figcaption,li').forEach((element) => {
-      if (element.closest('.language-switcher')) return;
+      if (element.closest('.language-switcher, [data-i18n-skip]')) return;
       if (element.querySelector('a, button, [data-user-name], [data-user-email], [data-user-role]')) return;
       const source = normalize(element.textContent || '');
       const exact = map[source];
@@ -1113,7 +1114,7 @@
     const nodes = [];
     while (walker.nextNode()) nodes.push(walker.currentNode);
     nodes.forEach((node) => {
-      if (!node.nodeValue.trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/i.test(node.parentElement?.tagName || '') || node.parentElement?.closest('.language-switcher')) return;
+      if (!node.nodeValue.trim() || /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA)$/i.test(node.parentElement?.tagName || '') || node.parentElement?.closest('.language-switcher, [data-i18n-skip]')) return;
       const next = translated(node.nodeValue);
       if (next !== node.nodeValue) node.nodeValue = next;
     });

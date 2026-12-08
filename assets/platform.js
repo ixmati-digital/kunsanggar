@@ -704,12 +704,35 @@
     if (params.get("register") === "1" && !registrationHasEnded(event)) await registerForClass(event.id).catch(fail);
   }
 
+  function testimonialCopy(row, english) {
+    // Editorial corrections are keyed to the exact published source, so future CMS edits win.
+    const zulema = "Mi profunda gratitud al Maestro por su guía compasiva, y a la Sangha por ser el refugio y el espejo en este camino del Dharma. Gracias a sus enseñanzas y su presencia, hoy camino con la mente más clara, el corazón más abierto y una paz profunda en mi vida. Que el mérito de estas enseñanzas se extienda a todos los seres sintientes.";
+    const mayela = "Mi experiencia de pertenecer a kungsang gar México ha sido una experiencia llena de matices que han enriquecido mi vida , sobre todo la cercanía de poder compartir con un maestro del nivel de Geshe Dangson ha sido una gran experiencia que ha disipado dudas y enriquecido mi experiencia en la práctica de meditación y también como persona .";
+    if (row.name === "Mayela" && row.body === mayela) {
+      if (!english) return { text: "Mi experiencia de pertenecer a Kunsang Gar México ha estado llena de matices que han enriquecido mi vida. Sobre todo, la cercanía de poder compartir con un maestro del nivel de Geshe Dangsong ha disipado mis dudas y me ha enriquecido tanto en mi práctica de meditación como en lo personal.", lang: "es" };
+      if (!row.body_en?.trim() || row.body_en.trim() === '\"My experience belonging to Kungsang Gar Mexico has been full of nuances that have enriched my life. Above all, the closeness of being able to share with a master of Geshe Dangson\'s level has been a great experience that has dispelled doubts and enriched my experience in meditation practice, as well as as a person.\"') {
+        return { text: "Being part of Kunsang Gar Mexico has enriched my life in many ways. Above all, spending time with a teacher of Geshe Dangsong’s caliber has helped clear up my doubts and enriched both my meditation practice and my life as a person.", lang: "en" };
+      }
+    }
+    if (english && row.body_en?.trim()) {
+      const text = row.body_en.trim();
+      return { text: row.name === "Roberto Vargas" ? text.replace("I met Master Gehe Dangsong.", "I met Master Geshe Dangsong.") : text, lang: "en" };
+    }
+    if (english && row.name === "Zulema Toriz (Sherab Zangmo)" && row.body === zulema) {
+      return { text: "I am deeply grateful to the Teacher for his compassionate guidance, and to the Sangha for being a refuge and a mirror on this path of Dharma. Thanks to his teachings and his presence, I now walk with a clearer mind, a more open heart, and a deep peace in my life. May the merit of these teachings extend to all sentient beings.", lang: "en" };
+    }
+    return { text: row.body?.trim() || "", lang: "es" };
+  }
+
   async function renderTestimonials(target) {
-    const { data, error } = await client.from("testimonials").select("name,country,body,image_path").eq("status", "PUBLISHED").order("sort_order", { ascending: true }).order("created_at", { ascending: true });
+    const { data, error } = await client.from("testimonials").select("name,country,body,body_en,image_path").eq("status", "PUBLISHED").order("sort_order", { ascending: true }).order("created_at", { ascending: true });
     if (error) throw error;
     target.innerHTML = (data || []).map((row) => {
       const image = publicImageUrl(row.image_path);
-      return `<article class="root-page-card testimonial-card">${image ? `<img class="testimonial-image" src="${esc(image)}" alt="${esc(row.name)}" loading="lazy">` : ""}<blockquote>${esc(localized(row, "body"))}</blockquote><p class="platform-meta"><strong>${esc(row.name)}</strong>${row.country ? ` · ${esc(row.country)}` : ""}</p></article>`;
+      const english = language() === "en";
+      const quote = testimonialCopy(row, english);
+      const country = english ? (row.country === "España" ? "Spain" : row.country === "México" ? "Mexico" : row.country) : row.country;
+      return `<article class="root-page-card testimonial-card" data-i18n-skip>${image ? `<img class="testimonial-image" src="${esc(image)}" alt="${esc(row.name)}" loading="lazy">` : ""}<blockquote lang="${quote.lang}">${esc(quote.text)}</blockquote><p class="platform-meta"><strong>${esc(row.name)}</strong>${country ? ` · ${esc(country)}` : ""}</p></article>`;
     }).join("");
   }
 
