@@ -1,5 +1,6 @@
-/* The member workspace needs a compact header instead of a landing-page hero. */
-.community-page .root-page-hero{padding-block:clamp(20px,4vw,42px)}
+/* Community does not load home.css; define its palette from the base theme. */
+.community-page{--indigo:var(--navy,#08064f);--ochre:var(--gold,#d49a3c);--ink-deep:var(--ink,#16113a)}
+.community-page .root-page-hero{padding-block:clamp(20px,4vw,42px);background-color:var(--indigo);color:#fff}
 .community-page .root-page-hero h1{font-size:clamp(1.85rem,5.5vw,3.1rem)}
 .community-page .root-page-hero .eyebrow{margin:0 0 8px}
 .community-page .root-page-hero [data-community-intro]{margin:10px 0 0}
