@@ -32,6 +32,12 @@
     "Sin actividad asociada":"No associated activity","Motivo de exención (opcional)":"Waiver reason (optional)","Pago: UNVERIFIED":"Payment: Unverified","Pago: Exento · acceso pendiente":"Payment waived · access pending","Pago: Exento · acceso activo":"Payment waived · access active","Sin motivo indicado":"No reason provided","foto(s)":"photo(s)",
     "Revisión manual":"Manual review","Exención registrada y acceso activado.":"Waiver recorded and access activated.","Exención registrada":"Waiver recorded","Pago confirmado · acceso pendiente":"Payment confirmed · access pending","El acceso se está sincronizando automáticamente.":"Access is syncing automatically.","Stripe activa el acceso al confirmar el importe exacto configurado. Mientras una clase no tenga importe configurado, el equipo verifica el pago; una exención autorizada activa el acceso en una sola operación.":"Stripe grants access after confirming the configured exact amount. Until a class has an amount configured, the team verifies payment; an authorized waiver activates access in one step."
   });
+  Object.assign(adminTranslations, {
+    "Activar acceso con pago verificado":"Activate access with verified payment",
+    "Motivo de exención (obligatorio)":"Waiver reason (required)",
+    "Acceso activado.":"Access activated.",
+    "No se pudo activar el acceso. Verifica que la solicitud siga pendiente.":"Could not activate access. Check that the request is still pending."
+  });
   const adminSpanishTranslations = {
     "Administration":"Administración","Sign out":"Cerrar sesión","Home":"Inicio","Programs":"Programas","Content":"Contenidos","Events":"Eventos","Registrations":"Inscripciones","Testimonials":"Testimonios","Sangha / Gallery":"Sangha / Galería","Community":"Comunidad","Students":"Alumnos","Payments":"Pagos","Library":"Biblioteca","Student area":"Área de estudiantes","Dashboard":"Panel","Create program":"Crear programa","Add content":"Agregar contenido","Add event":"Agregar evento","Manage events":"Administrar eventos","Manage photos":"Administrar fotos","Title":"Título","Title (Spanish)":"Título (español)","Title (English)":"Título (inglés)","Description":"Descripción","Description (Spanish)":"Descripción (español)","Description (English)":"Descripción (inglés)","Teacher":"Maestro","Teacher / team":"Maestro / equipo","Level":"Nivel","Format":"Formato","Start":"Inicio","End":"Fin","Date":"Fecha","Location":"Lugar","Image":"Imagen","Cover image":"Imagen de portada","Price (MXN, optional)":"Precio (MXN, opcional)","Payment link (optional)":"Enlace de pago (opcional)","External registration link (optional)":"Enlace externo de registro (opcional)","Associated program":"Programa asociado","Program":"Programa","Type":"Tipo","Event":"Evento","Class":"Clase","Community":"Comunidad","Status":"Estado","Visibility":"Visibilidad","Draft":"Borrador","Published":"Publicado","Active":"Activo","Save":"Guardar","Save event":"Guardar evento","Save album":"Guardar álbum","Save testimonial":"Guardar testimonio","Save changes":"Guardar cambios","Cancel":"Cancelar","Edit":"Editar","Publish":"Publicar","Unpublish":"Despublicar","Hide":"Ocultar","Delete":"Eliminar","Order":"Orden","Name":"Nombre","Country":"País","Testimonial (Spanish)":"Testimonio (español)","Photograph":"Fotografía","No photo":"Sin foto","Create testimonial":"Crear testimonio","Create album":"Crear álbum","New album":"Nuevo álbum","Album name":"Nombre del álbum","Activity":"Actividad","Publication":"Publicación","Cover photo":"Fotografía de portada","The cover reuses a photo from this album.":"La portada reutiliza una fotografía del mismo álbum.","Back to albums":"Volver a álbumes","Allow registration requests on the website":"Habilitar solicitudes de inscripción en la web","No associated activity":"Sin actividad asociada","Status and actions":"Estado y opciones","Payment: Unverified":"Pago: Sin verificar","Payment waived · access pending":"Exento · acceso pendiente","Payment waived · access active":"Exento · acceso activo","Waiver reason (optional)":"Motivo de exención (opcional)","Reason (optional)":"Motivo (opcional)","Permissions for":"Permisos de","Content manager":"Responsable de contenido","STUDENT":"ESTUDIANTE","CLASS":"CLASE","REQUESTED":"SOLICITADA","STATUS AND ACTIONS":"ESTADO Y OPCIONES","TESTIMONIAL":"TESTIMONIO","COUNTRY":"PAÍS","ALBUM AND ACTIVITY":"ÁLBUM Y ACTIVIDAD","PHOTO":"FOTOGRAFÍA","ACTIONS":"ACCIONES","EVENT":"EVENTO","COMMUNITY":"COMUNIDAD"
   };
@@ -186,6 +192,27 @@
   async function saveEnrollment(event) { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); const { data: program, error: programError } = await client.from("programs").select("enrollment_payment_mode").eq("id", values.program_id).single(); if (programError) throw programError; const { data: existing, error: existingError } = await client.from("enrollments").select("status").eq("user_id", values.user_id).eq("program_id", values.program_id).maybeSingle(); if (existingError) throw existingError; if (existing?.status === "ACTIVE") { toast("El alumno ya tiene acceso activo."); return; } const status = program.enrollment_payment_mode === "FREE" ? "ACTIVE" : "PENDING"; const { error } = await client.from("enrollments").upsert({ user_id: values.user_id, program_id: values.program_id, status }, { onConflict: "user_id,program_id" }); if (error) throw error; toast(status === "ACTIVE" ? "Acceso gratuito activado." : "Solicitud guardada; el acceso sigue pendiente de verificación."); setTimeout(() => location.reload(), 500); }
   async function changeEnrollmentStatus(event) { event.preventDefault(); const form = event.currentTarget; const nextStatus = form.elements.status.value; const allowed = ["FREE", "CONFIRMED", "WAIVED", "NOT_REQUIRED"].includes(form.dataset.paymentStatus); if (nextStatus === "ACTIVE" && !allowed && form.dataset.currentStatus !== "ACTIVE") throw new Error("El pago debe confirmarse antes de activar el acceso."); const { error } = await client.from("enrollments").update({ status: nextStatus }).eq("id", form.dataset.id); if (error) throw error; toast("Solicitud actualizada."); setTimeout(() => location.reload(), 500); }
   async function saveClassRegistration(event) { event.preventDefault(); const form = event.currentTarget; const { error } = await client.from("class_registrations").update({ status: form.elements.status.value }).eq("id", form.dataset.id); if (error) throw error; toast("Inscripción actualizada."); setTimeout(() => location.reload(), 500); }
+  async function activateDelegatedRegistration(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector("button[type=submit]");
+    const reasonField = form.elements.waiver_reason;
+    const reason = reasonField?.value.trim();
+    if (reasonField && !reason) { reasonField.setCustomValidity(adminLocale() === "en" ? "Enter a waiver reason." : "Escribe un motivo de exención."); reasonField.reportValidity(); return; }
+    if (reasonField && !confirm(adminLocale() === "en" ? "Waive payment and activate access? The reason will be recorded." : "¿Exentar el pago y activar el acceso? El motivo quedará registrado.")) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await client.rpc("delegate_activate_class_registration", { p_registration_id: form.dataset.id, p_action: form.dataset.delegatedRegistration, p_reason: reason || null });
+      if (error) throw error;
+      if (data !== "APPROVED") throw new Error("Unexpected access status");
+      toast(reasonField ? "Exención registrada y acceso activado." : "Acceso activado.");
+      setTimeout(() => location.reload(), 500);
+    } catch (error) {
+      button.disabled = false;
+      api.fail(error);
+      toast("No se pudo activar el acceso. Verifica que la solicitud siga pendiente.", true);
+    }
+  }
   async function waiveClassRegistration(form) { const reason = form.elements.waiver_reason.value.trim(); if (!confirm("¿Confirmas exentar el pago y activar el acceso a esta inscripción?")) return; const { error } = await client.rpc("admin_waive_class_registration", { p_registration_id: form.dataset.id, p_reason: reason || null }); if (error) throw error; toast("Exención registrada y acceso activado."); setTimeout(() => location.reload(), 500); }
   async function saveTestimonial(event) { event.preventDefault(); const form = event.currentTarget; const values = Object.fromEntries(new FormData(form)); const old = state.testimonials.find((row) => row.id === form.dataset.id); const imagePath = await uploadSiteImage(form.elements.image.files[0], "testimonials") || old?.image_path || null; const session = await api.current(); const { error } = await client.from("testimonials").upsert({ ...(form.dataset.id ? { id: form.dataset.id } : {}), name: values.name, country: values.country || null, body: values.body, body_en: values.body_en || null, image_path: imagePath, sort_order: Number(values.sort_order) || 100, status: values.status, created_by: session.user.id }).select().single(); if (error) throw error; toast("Testimonio guardado."); setTimeout(() => location.href = "/admin/testimonials.html", 500); }
   async function deleteTestimonial(id) { if (!window.confirm("¿Eliminar este testimonio? Esta acción no se puede deshacer.")) return; const { error } = await client.from("testimonials").delete().eq("id", id); if (error) throw error; toast("Testimonio eliminado."); setTimeout(() => location.reload(), 500); }
@@ -267,7 +294,18 @@
       const { data, error } = await registrationQuery; if (error) throw error;
       const userIds = [...new Set((data || []).map((r) => r.user_id))];
       const { data: profiles, error: profileError } = userIds.length ? await client.from("profiles").select("id,full_name").in("id", userIds) : { data: [], error: null }; if (profileError) throw profileError;
+      const delegatedActions = new Map();
+      if (!state.isAdmin) {
+        // If the database migration has not reached this site, fail closed without
+        // affecting the existing registration list or normal staff controls.
+        const { data: actions, error: actionError } = await client.rpc("delegated_class_registration_actions");
+        if (!actionError) (actions || []).forEach(({id, action}) => delegatedActions.set(id, action));
+      }
       const rows = (data || []).map((r) => {
+        const delegated = delegatedActions.get(r.id);
+        const delegatedForm = delegated === "APPROVE_PAID" || delegated === "WAIVE"
+          ? `<form data-delegated-registration="${delegated}" data-id="${esc(r.id)}" class="registration-form">${delegated === "WAIVE" ? '<label>Motivo de exención (obligatorio)<input name="waiver_reason" maxlength="500" required></label>' : ""}<button class="btn secondary small" type="submit">${delegated === "WAIVE" ? "Exentar y activar acceso" : "Activar acceso con pago verificado"}</button></form>`
+          : "";
         const isPaid = r.payment_status === "CONFIRMED";
         const hasAccessPayment = ["CONFIRMED", "WAIVED"].includes(r.payment_status);
         const paymentControl = state.isAdmin
@@ -281,10 +319,14 @@
               ? `<span class="badge">Pago confirmado · acceso pendiente</span><small>El acceso se está sincronizando automáticamente.</small>`
               : `<span class="badge">${isPaid ? "Pago confirmado · acceso activo" : "Exento · acceso activo"}</span><form data-class-registration data-id="${esc(r.id)}" class="registration-form"><label>Acceso<select name="status"><option value="APPROVED" ${r.status === "APPROVED" ? "selected" : ""}>Activo</option><option value="CANCELLED" ${r.status === "CANCELLED" ? "selected" : ""}>Revocar acceso</option></select></label><button class="btn secondary small" type="submit">Guardar</button></form>${paymentControl}`
           : `<form data-class-registration data-id="${esc(r.id)}" class="registration-form">${paymentControl}<label>Acceso<select name="status"><option value="PENDING" ${r.status === "PENDING" ? "selected" : ""}>Pendiente</option><option value="REJECTED" ${r.status === "REJECTED" ? "selected" : ""}>Rechazar</option><option value="CANCELLED" ${r.status === "CANCELLED" ? "selected" : ""}>Revocar</option></select></label><button class="btn secondary small" type="submit">Guardar</button></form>`;
-        return `<tr><td><strong>${esc(profiles.find((p) => p.id === r.user_id)?.full_name || "Estudiante")}</strong></td><td>${esc(r.event_title || r.events?.title || "Clase")}</td><td>${formatAdminDate(r.created_at)}</td><td>${accessControls}</td></tr>`;
+        return `<tr><td><strong>${esc(profiles.find((p) => p.id === r.user_id)?.full_name || "Estudiante")}</strong></td><td>${esc(r.event_title || r.events?.title || "Clase")}</td><td>${formatAdminDate(r.created_at)}</td><td>${accessControls}${delegatedForm}</td></tr>`;
       });
       document.getElementById("registration-table").innerHTML = rows.length ? table(["Estudiante", "Clase", "Solicitada", "Estado y opciones"], rows) : `<div class="card card-pad">No hay solicitudes.</div>`;
       document.querySelectorAll("[data-class-registration]").forEach((form) => form.addEventListener("submit", (e) => saveClassRegistration(e).catch((x) => { api.fail(x); toast("No se pudo actualizar la solicitud.", true); })));
+      document.querySelectorAll("[data-delegated-registration]").forEach((form) => {
+        form.elements.waiver_reason?.addEventListener("input", (e) => e.target.setCustomValidity(""));
+        form.addEventListener("submit", activateDelegatedRegistration);
+      });
       document.querySelectorAll("[data-waive-registration]").forEach((button) => button.addEventListener("click", () => waiveClassRegistration(button.closest("form")).catch((x) => { api.fail(x); toast("No se pudo registrar la exención.", true); })));
     }
     if (page === "gallery") {
