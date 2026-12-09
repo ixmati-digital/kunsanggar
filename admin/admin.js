@@ -303,8 +303,8 @@
       }
       const rows = (data || []).map((r) => {
         const delegated = delegatedActions.get(r.id);
-        const delegatedForm = delegated === "APPROVE_PAID" || delegated === "WAIVE"
-          ? `<form data-delegated-registration="${delegated}" data-id="${esc(r.id)}" class="registration-form">${delegated === "WAIVE" ? '<label>Motivo de exención (obligatorio)<input name="waiver_reason" maxlength="500" required></label>' : ""}<button class="btn secondary small" type="submit">${delegated === "WAIVE" ? "Exentar y activar acceso" : "Activar acceso con pago verificado"}</button></form>`
+        const delegatedForm = ["APPROVE_PAID", "WAIVE", "ACTIVATE_WAIVED"].includes(delegated)
+          ? `<form data-delegated-registration="${delegated}" data-id="${esc(r.id)}" class="registration-form">${delegated === "WAIVE" ? '<label>Motivo de exención (obligatorio)<input name="waiver_reason" maxlength="500" required></label>' : ""}<button class="btn secondary small" type="submit">${delegated === "WAIVE" ? "Exentar y activar acceso" : delegated === "ACTIVATE_WAIVED" ? "Activar acceso exento" : "Activar acceso con pago verificado"}</button></form>`
           : "";
         const isPaid = r.payment_status === "CONFIRMED";
         const hasAccessPayment = ["CONFIRMED", "WAIVED"].includes(r.payment_status);
