@@ -13,6 +13,7 @@
   const adminLocale = () => localStorage.getItem(adminLangKey) === "en" ? "en" : "es";
   const formatAdminDate = (value) => value ? new Intl.DateTimeFormat(adminLocale() === "en" ? "en-US" : "es-MX", { dateStyle: "medium" }).format(new Date(value)) : "—";
   const adminTranslations = {
+    "Escribe un título para guardar el evento.":"Enter a title to save the event.","La fecha de fin debe ser igual o posterior a la de inicio. Revisa también el año.":"The end date must be on or after the start date. Check the year as well.","Esa URL amigable ya existe. Elige otra o edita el evento existente.":"That URL slug is already in use. Choose another or edit the existing event.","Tu cuenta no tiene permiso para guardar este evento.":"Your account does not have permission to save this event.","No se encontró el evento. Vuelve a abrirlo desde el listado.":"The event was not found. Open it again from the list.","No se pudo subir la imagen. Comprueba el archivo e inténtalo de nuevo.":"The image could not be uploaded. Check the file and try again.","No se pudo guardar el evento. Inténtalo de nuevo sin cerrar el formulario.":"The event could not be saved. Try again without closing the form.",
     "Administración":"Administration","Cerrar sesión":"Sign out","Abrir menú":"Open menu","Área de estudiantes":"Student area",
     "Kunsang Gar Internacional":"Kunsang Gar International","Inicio":"Home","Programas":"Programs","Contenidos":"Content","Eventos":"Events","Inscripciones":"Registrations","Testimonios":"Testimonials","Sangha / Galería":"Sangha / Gallery","Comunidad":"Community","Alumnos":"Students","Accesos":"Access","Pagos":"Payments","Biblioteca":"Library",
     "Configuración de pago":"Payment setup","Pendiente de confirmar":"Awaiting confirmation","Gratuito":"Free","Pagado":"Paid","“Gratuito” activa el acceso automático. “Pagado” mantiene el acceso pendiente hasta una confirmación verificable; “Pendiente de confirmar” no concede acceso.":"“Free” activates access automatically. “Paid” keeps access pending until payment is verified; “Awaiting confirmation” does not grant access.","Solicitudes, pago y acceso":"Requests, payment, and access","La solicitud, la confirmación del pago y el acceso se muestran por separado. No se muestran contraseñas.":"Enrollment request, payment confirmation, and access are displayed separately. Passwords are never shown.","Programa solicitado":"Requested program","Tipo de solicitud":"Request type","Estado de inscripción":"Enrollment status","Estado del pago":"Payment status","Estado de acceso":"Access status","Fecha de solicitud":"Request date","Correo electrónico":"Email","No requerido":"Not required","Sin configurar":"Not configured","Sin verificar":"Unverified","Confirmado":"Confirmed","Reportado":"Reported","Exento":"Waived","Revocado":"Revoked","Sin solicitud":"No request","Pendiente de pago":"Payment pending","El pago debe confirmarse antes de activar el acceso.":"Payment must be confirmed before access is activated.","No se encontró el alumno":"Student not found","No se pudo cargar el directorio de alumnos.":"Could not load the student directory.","Acciones":"Actions","Programas con acceso":"Programs with access","Programa / actividad":"Program / activity","Solicitud":"Request","Solicitudes":"Requests","Inscripción":"Enrollment","Gestionar solicitudes a programas":"Manage program requests","Asignar programa":"Assign a program","Asignar acceso a contenido":"Grant content access","Guardar solicitud o acceso gratuito":"Save request or free access","Guardar permiso":"Save permission","Permiso":"Permission","Autorizar":"Authorize","Denegar":"Deny","No aplica":"Not applicable","NONE":"None","Enviar enlace de recuperación":"Send password reset link","Enlace de recuperación enviado al correo del alumno.":"Password reset link sent to the student's email.","No se pudo enviar el enlace de recuperación.":"Could not send the password reset link.",
@@ -125,7 +126,83 @@
   function contentForm(item = {}) { const programOptions = state.programs.map((p) => `<option value="${p.id}" ${p.id === item.program_id ? "selected" : ""}>${esc(p.title)}</option>`).join(""); return `<form class="card card-pad" data-content-form data-id="${esc(item.id || "")}" data-storage-path="${esc(item.storage_path || "")}" style="margin-top:16px"><h2>${item.id ? "Editar contenido" : "Agregar contenido"}</h2><div class="form-grid">${field("Título", "title", "text", item.title || "")} ${field("Title (English)", "title_en", "text", item.title_en || "")} <label class="field">Programa<select name="program_id" required>${programOptions}</select></label> ${field("Descripción", "description", "textarea", item.description || "")} ${field("Description (English)", "description_en", "textarea", item.description_en || "")} ${field("Tipo", "content_type", "select", item.content_type || "PDF", [["VIDEO", "Video"], ["AUDIO", "Audio"], ["PDF", "PDF"], ["TEXT", "Texto"], ["OTHER", "Otro"]])} ${field("Visibilidad", "access_level", "select", item.access_level || "PUBLIC", [["PUBLIC", "Público"], ["ENROLLED", "Alumnos inscritos"], ["RESTRICTED", "Acceso individual"]])} ${field("Estado", "status", "select", item.status || "DRAFT", [["DRAFT", "Borrador"], ["PUBLISHED", "Publicado"]])} ${field("Enlace del recurso", "external_url", "url", item.external_url || "")} <label class="field">Archivo<input name="file" type="file" accept="audio/*,video/*,application/pdf,text/plain">${item.storage_path ? `<small>Archivo guardado: ${esc(item.storage_path)}</small>` : ""}</label></div><button class="btn" type="submit">Guardar</button></form>`; }
   async function uploadSiteImage(file, folder) { if (!file) return null; const safeName = file.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-"); const path = `${folder}/${crypto.randomUUID()}-${safeName}`; const { error } = await client.storage.from(api.siteMediaBucket).upload(path, file, { upsert: false, contentType: file.type || "application/octet-stream" }); if (error) throw error; return path; }
   const toLocalDate = (value) => { if (!value) return ""; const date = new Date(value); date.setMinutes(date.getMinutes() - date.getTimezoneOffset()); return date.toISOString().slice(0, 16); };
-  async function saveEvent(event) { event.preventDefault(); const form = event.currentTarget; const values = Object.fromEntries(new FormData(form)); const old = state.events.find((item) => item.id === form.dataset.id); const imagePath = await uploadSiteImage(form.elements.image.files[0], "events") || old?.image_path || null; const dateValue = (value) => value ? new Date(value).toISOString() : null; const { error } = await client.from("events").upsert({ ...(form.dataset.id ? { id: form.dataset.id } : {}), slug: values.slug || api.slugify(values.title), title: values.title, title_en: values.title_en || null, description: values.description || null, description_en: values.description_en || null, starts_at: dateValue(values.starts_at), ends_at: dateValue(values.ends_at), format: values.format || null, format_en: values.format_en || null, location: values.location || null, location_en: values.location_en || null, teacher: values.teacher || null, teacher_en: values.teacher_en || null, registration_url: old?.registration_url ?? null, payment_url: state.isAdmin ? values.payment_url || null : old?.payment_url ?? null, price_mxn: state.isAdmin ? values.price_mxn ? Number(values.price_mxn) : null : old?.price_mxn ?? null, program_id: values.program_id || null, registration_enabled: form.elements.registration_enabled.checked, image_path: imagePath, event_type: values.event_type, status: values.status, created_by: (await api.current()).user.id }).select().single(); if (error) throw error; toast("Evento guardado."); setTimeout(() => location.href = "/admin/events.html", 500); }
+  const eventSaveErrors = {
+    title: "Escribe un título para guardar el evento.",
+    dates: "La fecha de fin debe ser igual o posterior a la de inicio. Revisa también el año.",
+    slug: "Esa URL amigable ya existe. Elige otra o edita el evento existente.",
+    permission: "Tu cuenta no tiene permiso para guardar este evento.",
+    missing: "No se encontró el evento. Vuelve a abrirlo desde el listado.",
+    image: "No se pudo subir la imagen. Comprueba el archivo e inténtalo de nuevo.",
+    unknown: "No se pudo guardar el evento. Inténtalo de nuevo sin cerrar el formulario."
+  };
+  async function saveEvent(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button[type="submit"]');
+    if (button.disabled) return;
+    button.disabled = true;
+    let saved = false;
+    try {
+      const values = Object.fromEntries(new FormData(form));
+      const id = form.dataset.id;
+      const old = id ? state.events.find((item) => item.id === id) : null;
+      if (id && !old) { toast(eventSaveErrors.missing, true); return; }
+      const title = values.title.trim();
+      if (!title) { toast(eventSaveErrors.title, true); return; }
+      const startsAt = values.starts_at ? new Date(values.starts_at) : null;
+      const endsAt = values.ends_at ? new Date(values.ends_at) : null;
+      if ((startsAt && !Number.isFinite(+startsAt)) || (endsAt && !Number.isFinite(+endsAt)) || (startsAt && endsAt && endsAt < startsAt)) {
+        toast(eventSaveErrors.dates, true); return;
+      }
+      const customSlug = values.slug.trim();
+      const baseSlug = api.slugify(title) || "evento";
+      const slug = customSlug || old?.slug || baseSlug;
+      let imagePath = old?.image_path ?? null;
+      try {
+        imagePath = await uploadSiteImage(form.elements.image.files[0], "events") || imagePath;
+      } catch (error) {
+        api.fail(error); toast(eventSaveErrors.image, true); return;
+      }
+      const payload = {
+        slug, title, title_en: values.title_en || null,
+        description: values.description || null, description_en: values.description_en || null,
+        starts_at: startsAt?.toISOString() ?? null, ends_at: endsAt?.toISOString() ?? null,
+        format: values.format || null, format_en: values.format_en || null,
+        location: values.location || null, location_en: values.location_en || null,
+        teacher: values.teacher || null, teacher_en: values.teacher_en || null,
+        program_id: values.program_id || null, registration_enabled: form.elements.registration_enabled.checked,
+        image_path: imagePath, event_type: values.event_type, status: values.status
+      };
+      // Content edits never write administrator-only payment fields or change the original creator.
+      if (state.isAdmin) {
+        payload.payment_url = values.payment_url || null;
+        payload.price_mxn = values.price_mxn ? Number(values.price_mxn) : null;
+      }
+      let result;
+      if (id) {
+        result = await client.from("events").update(payload).eq("id", id).select("id").maybeSingle();
+      } else {
+        payload.created_by = (await api.current()).user.id;
+        const insert = (entry) => client.from("events").insert(entry).select("id").single();
+        result = await insert(payload);
+        if (!customSlug && result.error?.code === "23505") {
+          // Repeat titles can have separate dates; do not overwrite an existing event.
+          const suffix = values.starts_at?.slice(0, 10) || "sin-fecha";
+          result = await insert({ ...payload, slug: `${baseSlug}-${suffix}` });
+        }
+      }
+      if (result.error) throw result.error;
+      if (!result.data) { toast(eventSaveErrors.permission, true); return; }
+      saved = true;
+      toast("Evento guardado.");
+      setTimeout(() => location.href = "/admin/events.html", 500);
+    } catch (error) {
+      api.fail(error);
+      toast(error?.code === "23505" ? eventSaveErrors.slug : error?.code === "42501" ? eventSaveErrors.permission : eventSaveErrors.unknown, true);
+    } finally {
+      if (!saved) button.disabled = false;
+    }
+  }
   const albumId = () => new URLSearchParams(location.search).get("album");
   const albumTitle = (id) => state.albums.find((row) => row.id === id)?.title || "Álbum";
   const mediaUrl = (path) => !path ? "" : path.startsWith("/") || /^https?:\/\//i.test(path) ? path : client.storage.from(api.siteMediaBucket).getPublicUrl(path).data.publicUrl;
@@ -313,7 +390,7 @@
       if (!editId && new URLSearchParams(location.search).get("new") === "1") document.getElementById("main").querySelector("[data-event-form]")?.replaceWith(document.createRange().createContextualFragment(eventForm()));
       const tableTarget = document.getElementById("events-table");
       if (tableTarget) tableTarget.innerHTML = state.events.length ? table(["Evento", "Fecha", "Enseñanza", "Tipo", "Estado", "Acciones"], state.events.map((item) => `<tr><td><strong>${esc(item.title)}</strong></td><td>${formatAdminDate(item.starts_at)}</td><td>${esc(state.programs.find((p) => p.id === item.program_id)?.title || "—")}</td><td>${accessBadge(item.event_type)}</td><td>${accessBadge(item.status)}</td><td><a class="link-button" href="/admin/events.html?edit=${item.id}">Editar</a> <button class="link-button" data-toggle-event="${item.id}" data-status="${item.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${item.status === "PUBLISHED" ? "Retirar" : "Publicar"}</button></td></tr>`)) : `<div class="card card-pad">Aún no hay eventos.</div>`;
-      document.querySelector("[data-event-form]")?.addEventListener("submit", (e) => saveEvent(e).catch((x) => { api.fail(x); toast("No se pudo guardar el evento.", true); }));
+      document.querySelector("[data-event-form]")?.addEventListener("submit", saveEvent);
     }
     if (page === "registrations") {
       const registrationQuery = state.isAdmin
