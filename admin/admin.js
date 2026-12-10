@@ -36,6 +36,10 @@
   Object.assign(adminTranslations, {
     "Activar acceso con pago verificado":"Activate access with verified payment",
     "Motivo de exención (obligatorio)":"Waiver reason (required)",
+    "Exentar programa y activar acceso":"Waive program fee and grant access",
+    "¿Registrar una exención para esta inscripción a programa? No se marcará ningún pago como confirmado.":"Record a waiver for this program enrollment? No payment will be marked as confirmed.",
+    "Exención de programa registrada y acceso activado.":"Program waiver recorded and access granted.",
+    "No se pudo registrar la exención de programa. Verifica que la solicitud siga pendiente.":"Could not record the program waiver. Verify the request is still pending.",
     "Acceso activado.":"Access activated.",
     "No se pudo activar el acceso. Verifica que la solicitud siga pendiente.":"Could not activate access. Check that the request is still pending."
   });
@@ -281,6 +285,33 @@
   async function getGrants() { const { data, error } = await client.from("access_grants").select("id,user_id,content_item_id,status,content_items(title)").order("created_at", { ascending: false }); if (error) throw error; return data || []; }
   async function saveEnrollment(event) { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); const { data: program, error: programError } = await client.from("programs").select("enrollment_payment_mode").eq("id", values.program_id).single(); if (programError) throw programError; const { data: existing, error: existingError } = await client.from("enrollments").select("status").eq("user_id", values.user_id).eq("program_id", values.program_id).maybeSingle(); if (existingError) throw existingError; if (existing?.status === "ACTIVE") { toast("El alumno ya tiene acceso activo."); return; } const status = program.enrollment_payment_mode === "FREE" ? "ACTIVE" : "PENDING"; const { error } = await client.from("enrollments").upsert({ user_id: values.user_id, program_id: values.program_id, status }, { onConflict: "user_id,program_id" }); if (error) throw error; toast(status === "ACTIVE" ? "Acceso gratuito activado." : "Solicitud guardada; el acceso sigue pendiente de verificación."); setTimeout(() => location.reload(), 500); }
   async function changeEnrollmentStatus(event) { event.preventDefault(); const form = event.currentTarget; const nextStatus = form.elements.status.value; const allowed = ["FREE", "CONFIRMED", "WAIVED", "NOT_REQUIRED"].includes(form.dataset.paymentStatus); if (nextStatus === "ACTIVE" && !allowed && form.dataset.currentStatus !== "ACTIVE") throw new Error("El pago debe confirmarse antes de activar el acceso."); const { error } = await client.from("enrollments").update({ status: nextStatus }).eq("id", form.dataset.id); if (error) throw error; toast("Solicitud actualizada."); setTimeout(() => location.reload(), 500); }
+  async function waiveProgramEnrollment(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const field = form.elements.namedItem("waiver_reason");
+    const button = form.querySelector("button[type=submit]");
+    const reason = field.value.trim();
+    const localized = (message) => adminLocale() === "en" ? adminTranslations[message] || message : message;
+    if (!form.dataset.id || button.disabled) return;
+    if (!reason || reason.length > 500) {
+      toast("Escribe un motivo de exención.", true);
+      field.focus();
+      return;
+    }
+    if (!confirm(localized("¿Registrar una exención para esta inscripción a programa? No se marcará ningún pago como confirmado."))) return;
+    button.disabled = true;
+    try {
+      const { data, error } = await client.rpc("admin_waive_program_enrollment", { p_enrollment_id: form.dataset.id, p_reason: reason });
+      if (error) throw error;
+      if (data !== "ACTIVE") throw new Error("Unexpected program waiver response");
+      toast("Exención de programa registrada y acceso activado.");
+      setTimeout(() => location.reload(), 500);
+    } catch (error) {
+      button.disabled = false;
+      api.fail(error);
+      toast("No se pudo registrar la exención de programa. Verifica que la solicitud siga pendiente.", true);
+    }
+  }
   async function saveClassRegistration(event) { event.preventDefault(); const form = event.currentTarget; const { error } = await client.from("class_registrations").update({ status: form.elements.status.value }).eq("id", form.dataset.id); if (error) throw error; toast("Inscripción actualizada."); setTimeout(() => location.reload(), 500); }
   async function activateDelegatedRegistration(event) {
     event.preventDefault();
@@ -332,7 +363,12 @@
     if (page === "programs") { const rows = await getPrograms(); document.getElementById("program-table").innerHTML = table(["Programa", "Visibilidad", "Estado", "Actualizado", "Acciones"], rows.map((p) => `<tr><td><strong>${esc(p.title)}</strong></td><td>${accessBadge(p.access_level)}</td><td>${accessBadge(p.status)}</td><td>${formatAdminDate(p.updated_at)}</td><td><a class="link-button" href="/admin/program-editor.html?id=${p.id}">Editar</a> <button class="link-button" data-toggle-program="${p.id}" data-status="${p.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${p.status === "PUBLISHED" ? "Retirar" : "Publicar"}</button></td></tr>`)); return; }
     if (page === "content") { const [programRows, items] = await Promise.all([getPrograms(), getContent()]); let html = table(["Contenido", "Programa", "Tipo", "Visibilidad", "Estado", "Acciones"], items.map((item) => `<tr><td><strong>${esc(item.title)}</strong></td><td>${esc(item.programs?.title || programRows.find((p) => p.id === item.program_id)?.title || "—")}</td><td>${accessBadge(item.content_type)}</td><td>${accessBadge(item.access_level)}</td><td>${accessBadge(item.status)}</td><td><a class="link-button" href="/admin/content.html?edit=${item.id}">Editar</a> <button class="link-button" data-publish-content="${item.id}" data-status="${item.status === "PUBLISHED" ? "DRAFT" : "PUBLISHED"}">${item.status === "PUBLISHED" ? "Retirar" : "Publicar"}</button></td></tr>`)); const editId = new URLSearchParams(location.search).get("edit"); const editItem = items.find((item) => item.id === editId); if (editItem || new URLSearchParams(location.search).get("new") === "1") html += contentForm(editItem || {}); document.getElementById("content-table").innerHTML = html; document.querySelector("[data-content-form]")?.addEventListener("submit", (e) => saveContent(e).catch((x) => { api.fail(x); toast("No se pudo guardar el contenido.", true); })); return; }
     if (page === "students") {
-      const [studentsRows, accounts, programsRows, enrollments, contentRows, grants, directory] = await Promise.all([getStudents(), getAccounts(), getPrograms(), getEnrollments(), getContent(), getGrants(), getStudentDirectory()]);
+      const [studentsRows, accounts, programsRows, enrollments, contentRows, grants, directory, waiverResult] = await Promise.all([getStudents(), getAccounts(), getPrograms(), getEnrollments(), getContent(), getGrants(), getStudentDirectory(), client.rpc("admin_program_waiver_states")]);
+      // Old databases do not expose the controls until the server is ready.
+      const waiverStates = new Map((waiverResult.error ? [] : waiverResult.data || []).map((row) => [row.enrollment_id, row.waiver_state]));
+      const waiverForm = (e) => waiverStates.get(e.id) === "ELIGIBLE" && e.status === "PENDING"
+        ? `<form data-program-waiver data-id="${esc(e.id)}" class="registration-form"><label>Motivo de exención (obligatorio)<input name="waiver_reason" maxlength="500" required></label><button type="submit" class="btn secondary small">Exentar programa y activar acceso</button></form>` : "";
+      const waivedProgramKeys = new Set(enrollments.filter((e) => waiverStates.get(e.id) === "WAIVED").map((e) => JSON.stringify([e.user_id, e.programs?.title || programsRows.find((p) => p.id === e.program_id)?.title])));
       const session = await api.current();
       const emailFor = (id) => directory.find((row) => row.student_id === id)?.email || "—";
       document.getElementById("students-table").innerHTML = accounts.length ? table(["Cuenta", "Correo electrónico", "Perfil", "Registro", "Programas con acceso", "Permisos", "Acciones"], accounts.map((account) => {
@@ -343,7 +379,7 @@
         const resetAction = account.role === "PRACTITIONER" ? `<button class="btn secondary small" type="button" data-student-reset="${esc(account.id)}">Enviar enlace de recuperación</button>` : "—";
         return `<tr><td><strong>${esc(account.full_name || "Cuenta sin nombre")}</strong></td><td>${esc(emailFor(account.id))}</td><td>${accessBadge(account.role)}</td><td>${formatAdminDate(account.created_at)}</td><td>${esc(enrollments.filter((e) => e.user_id === account.id && e.status === "ACTIVE").map((e) => e.programs?.title || "").filter(Boolean).join(", ") || "—")}</td><td>${select}</td><td>${resetAction}</td></tr>`;
       })) : `<div class="card-pad">Aún no hay cuentas.</div>`;
-      const accessRows = directory.map((row) => `<tr><td><strong>${esc(row.full_name || "Cuenta sin nombre")}</strong><br><span class="meta">${esc(row.email || "—")}</span></td><td>${accessBadge(row.request_type)}</td><td>${esc(row.requested_item || "—")}</td><td>${accessBadge(row.request_status)}</td><td>${accessBadge(row.payment_status)}</td><td>${accessBadge(row.access_status)}</td><td>${formatAdminDate(row.requested_at || row.account_created_at)}</td></tr>`);
+      const accessRows = directory.map((row) => `<tr><td><strong>${esc(row.full_name || "Cuenta sin nombre")}</strong><br><span class="meta">${esc(row.email || "—")}</span></td><td>${accessBadge(row.request_type)}</td><td>${esc(row.requested_item || "—")}</td><td>${accessBadge(row.request_status)}</td><td>${accessBadge(row.request_type === "PROGRAM" && waivedProgramKeys.has(JSON.stringify([row.student_id, row.requested_item])) ? "WAIVED" : row.payment_status)}</td><td>${accessBadge(row.access_status)}</td><td>${formatAdminDate(row.requested_at || row.account_created_at)}</td></tr>`);
       document.getElementById("student-access-table").innerHTML = accessRows.length ? table(["Alumno", "Solicitud", "Programa / actividad", "Inscripción", "Pago", "Acceso", "Fecha"], accessRows) : `<div class="card card-pad">Aún no hay solicitudes ni accesos.</div>`;
       const fill = (id, rows, label) => {
         const el = document.getElementById(id);
@@ -352,7 +388,7 @@
       };
       fill("student-user", studentsRows, "No hay alumnos disponibles");
       fill("student-program", programsRows, "No hay programas disponibles");
-      const requestRows = enrollments.map((e) => { const program = programsRows.find((p) => p.id === e.program_id); const detail = directory.find((row) => row.student_id === e.user_id && row.request_type === "PROGRAM" && row.requested_item === (e.programs?.title || program?.title)); const payment = detail?.payment_status || (e.status === "ACTIVE" ? "NOT_REQUIRED" : "NOT_CONFIGURED"); const canActivate = ["FREE", "CONFIRMED", "WAIVED", "NOT_REQUIRED"].includes(payment) || e.status === "ACTIVE"; return `<tr><td>${esc(accounts.find((a) => a.id === e.user_id)?.full_name || "Estudiante")}<br><span class="meta">${esc(emailFor(e.user_id))}</span></td><td>${esc(e.programs?.title || program?.title || "Programa")}</td><td>${accessBadge(e.status)}</td><td>${accessBadge(payment)}</td><td>${accessBadge(e.status === "ACTIVE" ? "ACTIVE" : e.status === "CANCELLED" ? "REVOKED" : "PENDING")}</td><td><form data-enrollment-status data-id="${esc(e.id)}" data-payment-status="${esc(payment)}" data-current-status="${esc(e.status)}" class="row-actions"><select name="status"><option value="PENDING" ${e.status === "PENDING" ? "selected" : ""}>Pendiente</option><option value="ACTIVE" ${e.status === "ACTIVE" ? "selected" : ""} ${canActivate ? "" : "disabled"}>Aprobar acceso</option><option value="CANCELLED" ${e.status === "CANCELLED" ? "selected" : ""}>Revocar</option></select><button class="btn secondary small" type="submit">Guardar</button></form>${!canActivate && e.status === "PENDING" ? '<small class="meta">El acceso se habilita al confirmar el pago, registrar una exención o configurar el programa como gratuito.</small>' : ""}</td></tr>`; });
+      const requestRows = enrollments.map((e) => { const program = programsRows.find((p) => p.id === e.program_id); const detail = directory.find((row) => row.student_id === e.user_id && row.request_type === "PROGRAM" && row.requested_item === (e.programs?.title || program?.title)); const payment = waiverStates.get(e.id) === "WAIVED" ? "WAIVED" : detail?.payment_status || (e.status === "ACTIVE" ? "NOT_REQUIRED" : "NOT_CONFIGURED"); const canActivate = ["FREE", "CONFIRMED", "WAIVED", "NOT_REQUIRED"].includes(payment) || e.status === "ACTIVE"; return `<tr><td>${esc(accounts.find((a) => a.id === e.user_id)?.full_name || "Estudiante")}<br><span class="meta">${esc(emailFor(e.user_id))}</span></td><td>${esc(e.programs?.title || program?.title || "Programa")}</td><td>${accessBadge(e.status)}</td><td>${accessBadge(payment)}</td><td>${accessBadge(e.status === "ACTIVE" ? "ACTIVE" : e.status === "CANCELLED" ? "REVOKED" : "PENDING")}</td><td><form data-enrollment-status data-id="${esc(e.id)}" data-payment-status="${esc(payment)}" data-current-status="${esc(e.status)}" class="row-actions"><select name="status"><option value="PENDING" ${e.status === "PENDING" ? "selected" : ""}>Pendiente</option><option value="ACTIVE" ${e.status === "ACTIVE" ? "selected" : ""} ${canActivate ? "" : "disabled"}>Aprobar acceso</option><option value="CANCELLED" ${e.status === "CANCELLED" ? "selected" : ""}>Revocar</option></select><button class="btn secondary small" type="submit">Guardar</button></form>${waiverForm(e)}${!canActivate && e.status === "PENDING" ? '<small class="meta">El acceso se habilita al confirmar el pago, registrar una exención o configurar el programa como gratuito.</small>' : ""}</td></tr>`; });
       document.getElementById("enrollment-requests").innerHTML = requestRows.length ? table(["Alumno", "Programa", "Solicitud", "Pago", "Acceso", "Acciones"], requestRows) : `<div class="card card-pad">No hay solicitudes.</div>`;
       const grantsRows = grants.map((grant) => `<tr><td>${esc(accounts.find((student) => student.id === grant.user_id)?.full_name || "Estudiante")}</td><td>${esc(grant.content_items?.title || contentRows.find((item) => item.id === grant.content_item_id)?.title || "Recurso")}</td><td>${accessBadge(grant.status)}</td></tr>`);
       document.getElementById("grants-table").innerHTML = grantsRows.length ? table(["Alumno", "Contenido", "Permiso"], grantsRows) : `<div class="card-pad">Aún no hay accesos individuales.</div>`;
@@ -376,6 +412,7 @@
           toast("No se pudo enviar el enlace de recuperación.", true);
         }
       }));
+      document.querySelectorAll("[data-program-waiver]").forEach((form) => form.addEventListener("submit", waiveProgramEnrollment));
       document.querySelectorAll("[data-enrollment-status]").forEach((form) => form.addEventListener("submit", (e) => changeEnrollmentStatus(e).catch((x) => { api.fail(x); toast("No se pudo actualizar la inscripción.", true); })));
       return;
     }
