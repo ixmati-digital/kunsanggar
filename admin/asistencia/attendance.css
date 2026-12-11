@@ -1,0 +1,15 @@
+#attendance{max-width:1000px;margin:24px auto;padding:0 16px 44px}
+#attendance label{display:grid;gap:.35rem;font-weight:600;min-width:0}
+#attendance .bar{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem 1rem;margin:1rem 0}
+#attendance .fields{display:grid;gap:.85rem;grid-template-columns:repeat(3,minmax(0,1fr))}
+#attendance input,#attendance select{font:inherit;min-height:44px;border:1px solid #7778;border-radius:8px;padding:.45rem .65rem;width:100%;box-sizing:border-box;color:inherit;background:transparent}
+#attendance section{margin-top:20px}
+#attendance .alert{min-height:1.4em;font-weight:600}
+#attendance table{min-width:0;width:100%}
+#attendance th,#attendance td{padding:.6rem;overflow-wrap:anywhere;text-align:left}
+#attendance .table-wrap{overflow-x:auto}
+#attendance th:nth-child(n+2),#attendance td:nth-child(n+2){white-space:normal}
+#attendance tr select{min-width:110px}
+#attendance .status-ok{color:#228252;font-weight:700}
+#attendance .status-error{color:#ac3535}
+@media(max-width:640px){#attendance .fields{grid-template-columns:1fr}#attendance th,#attendance td{padding:.45rem .35rem}}
