@@ -3,6 +3,20 @@
   const cfg = window.KUNSANG_GAR_CONFIG || {};
   const hasConfig = Boolean(cfg.supabaseUrl && cfg.supabaseAnonKey && window.supabase);
   const client = hasConfig ? window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey) : null;
+  // Only a verified Supabase recovery callback may unlock the password form.
+  const recoveryParams = new URLSearchParams(location.hash.slice(1));
+  let recoveryToken = null;
+  let recoveryReady = null;
+  if (client && location.pathname === "/account/" && recoveryParams.get("type") === "recovery" && recoveryParams.has("access_token")) {
+    recoveryReady = new Promise(resolve => {
+      client.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY" && session?.access_token === recoveryParams.get("access_token")) {
+          recoveryToken = session.access_token;
+          resolve();
+        }
+      });
+    });
+  }
   const bucket = cfg.storageBucket || "protected-content";
   const siteMediaBucket = cfg.siteMediaBucket || "site-media";
   const stripeClassPaymentLink = "https://buy.stripe.com/6oUdR93H804FaNO6eFg7e0t";
@@ -196,7 +210,9 @@
     const completeForm = document.querySelector("[data-password-reset-complete]");
     const loginForm = document.querySelector("[data-login-form]");
     const toggle = document.querySelector("[data-show-password-reset]");
-    const resetMode = new URLSearchParams(location.search).get("reset") === "1";
+    const params = new URLSearchParams(location.search);
+    const resetMode = params.get("reset") === "1" || recoveryParams.get("type") === "recovery";
+    const requestMode = resetMode || params.get("recover") === "1";
     const recoveryStatus = (form, message, kind = "success") => {
       const target = form?.querySelector("[data-password-reset-status]");
       if (!target) return;
@@ -207,11 +223,15 @@
     };
     if (!requestForm || requestForm.dataset.bound) return;
     requestForm.dataset.bound = "true";
-    if (resetMode) {
+    if (requestMode) {
       if (loginForm) loginForm.hidden = true;
       if (toggle) toggle.hidden = true;
-      requestForm.hidden = true;
-      completeForm.hidden = false;
+      const hasRecovery = resetMode && Boolean(recoveryToken);
+      requestForm.hidden = hasRecovery;
+      completeForm.hidden = !hasRecovery;
+      if (resetMode && !hasRecovery) recoveryStatus(requestForm, language() === "en"
+        ? "This reset link is not valid anymore. Request a new one below."
+        : "Este enlace ya no es válido. Solicita uno nuevo aquí.", "error");
     }
     toggle?.addEventListener("click", (event) => {
       event.preventDefault();
@@ -241,15 +261,20 @@
       const button = completeForm.querySelector("button[type=submit]");
       button.disabled = true;
       try {
+        const session = await current();
+        if (!recoveryToken || session?.access_token !== recoveryToken) throw new Error("Recovery link required");
         const { error } = await client.auth.updateUser({ password: completeForm.elements.password.value });
         if (error) throw error;
         recoveryStatus(completeForm, language() === "en" ? "Password updated. Sign in with your new password." : "Contraseña actualizada. Inicia sesión con tu nueva contraseña.");
-        await client.auth.signOut();
+        recoveryToken = null;
+        await client.auth.signOut({ scope: "local" });
         completeForm.reset();
         completeForm.hidden = true;
         if (loginForm) loginForm.hidden = false;
         if (toggle) toggle.hidden = false;
+        button.disabled = false;
         history.replaceState(null, "", location.pathname);
+        status(language() === "en" ? "Password updated. Sign in with your new password." : "Contraseña actualizada. Inicia sesión con tu nueva contraseña.", "success");
       } catch (error) {
         recoveryStatus(completeForm, language() === "en" ? "Could not update the password. Reopen the link from your email and try again." : "No se pudo actualizar la contraseña. Abre de nuevo el enlace del correo e inténtalo otra vez.", "error");
         button.disabled = false;
@@ -273,15 +298,21 @@
       status("El acceso no está disponible en este momento. Inténtalo más tarde.", "error");
       return;
     }
-    if (new URLSearchParams(location.search).get("reset") === "1") { showLogin(); return; }
+    const params = new URLSearchParams(location.search);
+    if (params.get("reset") === "1" || params.get("recover") === "1" || recoveryParams.get("type") === "recovery") {
+      if (recoveryReady && !recoveryToken) await Promise.race([recoveryReady, new Promise(resolve => setTimeout(resolve, 1800))]);
+      showLogin();
+      return;
+    }
     if (!session) { showLogin(); return; }
     const me = await profile(session.user.id);
-    if (me?.role === "ADMIN") {
+    const preview = params.get("view") === "student" && ["ADMIN", "CONTENT_MANAGER"].includes(me?.role);
+    if (me?.role === "ADMIN" && !preview) {
       window.location.replace("/admin/");
       return;
     }
-    const requested = safeNext(new URLSearchParams(location.search).get("next"));
-    if (requested && !requested.startsWith("/account/")) {
+    const requested = safeNext(params.get("next"));
+    if (!preview && requested && !requested.startsWith("/account/")) {
       window.location.replace(requested);
       return;
     }
@@ -291,6 +322,17 @@
     document.querySelectorAll("[data-user-email]").forEach((el) => el.textContent = session.user.email || "");
     document.querySelectorAll("[data-user-name]").forEach((el) => el.textContent = me?.full_name || session.user.email || "Practicante");
     document.querySelectorAll("[data-logout]").forEach((el) => el.addEventListener("click", async () => { await client.auth.signOut(); window.location.replace("/account/"); }));
+    if (preview) {
+      const note = document.createElement("p");
+      note.className = "root-page-note";
+      note.textContent = language() === "en" ? "Student view. This screen only shows registrations on your own account." : "Vista de estudiante. Aquí solo se muestran las inscripciones de tu propia cuenta.";
+      accountBox.prepend(note);
+      accountBox.querySelectorAll("[data-user-email]").forEach((el) => { if (el.parentElement) el.parentElement.hidden = true; });
+      const back = document.createElement("a");
+      back.href = "/admin/";
+      back.textContent = language() === "en" ? "Return to the CMS" : "Volver al panel de administración";
+      accountBox.append(back);
+    }
     const registrationList = document.createElement("section");
     registrationList.className = "account-class-registrations";
     registrationList.innerHTML = `<h3>${language() === "en" ? "My classes and registrations" : "Mis clases e inscripciones"}<\/h3><p class="account-registration-intro">${language() === "en" ? "Review your requests here. Continue to the payment option configured for each class." : "Consulta aquí tus solicitudes y continúa al medio de pago configurado para cada clase."}</p><div data-class-registrations>${language() === "en" ? "Loading…" : "Cargando…"}<\/div>`;

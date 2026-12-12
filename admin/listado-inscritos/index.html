@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Inscritos por clase | Kunsang Gar</title><link rel="stylesheet" href="/admin/admin.css?v=global-brand-20261105"></head>
+<body><main class="page" style="max-width:56rem;margin:auto">
+<a class="btn secondary" href="/admin/registrations.html">Volver a Inscripciones</a>
+<h1>Inscritos por clase</h1>
+<p>Descarga los nombres y correos en un CSV para Excel. No necesitas pasar lista ni guardar asistencia.</p>
+<section class="card card-pad" id="registration-export" hidden>
+<form class="form-grid" id="registration-export-form">
+<label class="field full">Clase o actividad<select name="class" required><option value="">Selecciona una clase</option></select></label>
+<label class="field full">Estado<select name="status"><option value="APPROVED">Solo aprobadas</option><option value="PENDING">Solo pendientes</option><option value="">Todas (incluye solicitudes cerradas)</option></select></label>
+<div class="actions field full"><button class="btn" type="submit">Descargar CSV para Excel</button></div>
+</form></section>
+<p id="registration-export-status" class="notice" role="status" aria-live="polite">Comprobando acceso…</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/assets/platform-config.js?v=public-classes-1"></script>
+<script src="/assets/platform.js?v=student-access-20261212-1"></script>
+<script src="./export.js?v=20261212-1"></script></body></html>
