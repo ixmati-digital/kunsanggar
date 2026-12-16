@@ -7,6 +7,17 @@
   const page = path === '/' ? 'home' : path.replace(/^\//, '').replace(/\/$/, '').replace(/\.html$/, '').replace(/\//g, '-');
 
   const common = {
+    "Próximos eventos o retiros": "Upcoming events or retreats",
+    "Seguimiento": "Student dashboard",
+    "Cursos en línea": "Online courses",
+    "Prácticas diarias": "Daily practices",
+    "Ver publicaciones": "View publications",
+    "Estados Unidos": "United States",
+    "Contacto en California": "California contact",
+    "Visitar el sitio del centro ↗": "Visit the center’s website ↗",
+    "Dirección postal": "Mailing address",
+    "Conversación con Geshe Dangsong Namgyal": "Conversation with Geshe Dangsong Namgyal",
+
     'Galería de Geshe Dangsong Namgyal': 'Geshe Dangsong Namgyal photo gallery',
     'Fotografías de la comunidad de Kunsang Gar': 'Photos of the Kunsang Gar community',
     'Fotografías de la trayectoria de Geshe Dangsong Namgyal': 'Photos from the life of Geshe Dangsong Namgyal',
