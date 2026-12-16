@@ -44,7 +44,7 @@
     if (!configuredUrl) return "Stripe";
     try {
       const host = new URL(configuredUrl).hostname.toLowerCase();
-      const isMercadoPago = host === "mercadopago.com.mx" || host.endsWith(".mercadopago.com.mx") || host === "mercadopago.com" || host.endsWith(".mercadopago.com");
+      const isMercadoPago = host === "mpago.la" || host === "mercadopago.com.mx" || host.endsWith(".mercadopago.com.mx") || host === "mercadopago.com" || host.endsWith(".mercadopago.com");
       return isMercadoPago ? "Mercado Pago" : (language() === "en" ? "the configured payment link" : "el enlace de pago configurado");
     }
     catch { return language() === "en" ? "the configured payment link" : "el enlace de pago configurado"; }
@@ -146,12 +146,25 @@
     window.location.replace(safeNext(requested) || (["ADMIN", "CMS"].includes(expectedRole) ? "/admin/" : "/account/"));
   }
 
-  async function register(fullName, email, password) {
+  function normalizeSignupMobile(value) {
+    const input = String(value ?? "").trim();
+    if (!input) return null;
+    const canonical = input.replace(/[\s().-]/g, "");
+    if (input.length > 32 || !/^\+[1-9][0-9]{6,14}$/.test(canonical)) {
+      const error = new Error(language() === "en" ? "Enter a mobile number starting with + and the country code." : "Escribe el celular empezando con + y la clave de país.");
+      error.code = "KG_INVALID_MOBILE";
+      throw error;
+    }
+    return canonical;
+  }
+  async function register(fullName, email, password, mobileInput) {
     if (!client) throw new Error("El registro no está disponible en este momento.");
     const requested = safeNext(new URLSearchParams(location.search).get("next"));
     const emailRedirectTo = new URL("/account/", location.origin);
     if (requested) emailRedirectTo.searchParams.set("next", requested);
-    const { data, error } = await client.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: emailRedirectTo.toString() } });
+    const mobile = normalizeSignupMobile(mobileInput);
+    const metadata = { full_name: fullName, ...(mobile ? { mobile_phone: mobile } : {}) };
+    const { data, error } = await client.auth.signUp({ email, password, options: { data: metadata, emailRedirectTo: emailRedirectTo.toString() } });
     if (error) throw error;
     return data;
   }
@@ -185,13 +198,19 @@
       }
     });
     const registerForm = document.querySelector("[data-register-form]");
+    if (registerForm && language() === "en") {
+      const mobileLabel = registerForm.querySelector("[data-register-phone-label]");
+      const mobileHelp = registerForm.querySelector("#register-phone-help");
+      if (mobileLabel) mobileLabel.textContent = "Mobile number with country code (optional)";
+      if (mobileHelp) mobileHelp.textContent = "Include + and your country code. If you share it, the team may use it to follow up on your registration.";
+    }
     registerForm?.addEventListener("submit", async (event) => {
       event.preventDefault();
       const button = registerForm.querySelector("button[type=submit]");
       const notice = document.querySelector("[data-register-status]");
       button.disabled = true;
       try {
-        const data = await register(registerForm.full_name.value.trim(), registerForm.email.value.trim(), registerForm.password.value);
+        const data = await register(registerForm.full_name.value.trim(), registerForm.email.value.trim(), registerForm.password.value, registerForm.elements.mobile_phone?.value);
         if (data.session) window.location.replace(safeNext(new URLSearchParams(location.search).get("next")) || "/account/");
         else {
           const hasNext = Boolean(safeNext(new URLSearchParams(location.search).get("next")));
@@ -200,7 +219,7 @@
             : (hasNext ? "Cuenta creada. Confirma tu correo; el enlace te devolverá a la inscripción que comenzaste." : "Cuenta creada. Revisa tu correo para confirmar el acceso y después inicia sesión.");
           notice.hidden = false;
         }
-      } catch (error) { button.disabled = false; notice.textContent = authError(error, "register"); notice.dataset.status = "error"; notice.hidden = false; }
+      } catch (error) { button.disabled = false; notice.textContent = error?.code === "KG_INVALID_MOBILE" ? error.message : authError(error, "register"); notice.dataset.status = "error"; notice.hidden = false; }
     });
     bindPasswordRecovery();
   }
